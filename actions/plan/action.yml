@@ -1,4 +1,4 @@
-name: Plan the tests
+name: Plan
 description: >-
   Builds the tests once, selects those that the change affects and splits them
   over jobs

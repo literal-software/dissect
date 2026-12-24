@@ -38,7 +38,7 @@ jobs:
           all: ${{ inputs.all || false }}
 
   run:
-    name: Part
+    name: Run
     needs: plan
     if: needs.plan.outputs.chunks != '[]'
     runs-on: ubuntu-latest
@@ -55,7 +55,7 @@ jobs:
           chunk: ${{ matrix.chunk }}
 
   merge:
-    name: Demo tests
+    name: Save
     needs: [plan, run]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
