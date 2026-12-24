@@ -25,7 +25,11 @@ pub(crate) fn read(mut input: impl BufRead) -> Result<Vec<Definition>> {
       return Ok(reader.finish());
     }
 
-    reader.line(&String::from_utf8_lossy(&bytes));
+    // The check is much faster than the search for wrong bytes.
+    match std::str::from_utf8(&bytes) {
+      Ok(line) => reader.line(line),
+      Err(_) => reader.line(&String::from_utf8_lossy(&bytes)),
+    }
   }
 }
 
