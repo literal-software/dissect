@@ -1,0 +1,11 @@
+# Arguments
+
+The options of each command. clap reads them, and their comments are the help
+text.
+
+- [`mod.rs`](mod.rs): the list of commands
+- [`common.rs`](common.rs): the options that most commands share
+- [`run.rs`](run.rs): `run` and `record`
+- [`inspect.rs`](inspect.rs): `status` and `explain`
+- [`split.rs`](split.rs): `plan` and `merge`
+- [`duration.rs`](duration.rs): reads a time such as `2m`

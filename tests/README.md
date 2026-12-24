@@ -1,0 +1,8 @@
+# Tests
+
+Tests of the whole program. The unit tests are next to the code in `src`.
+
+- [`commands/`](commands/): runs the commands on sample projects
+- [`fixtures/`](fixtures/): the sample projects
+- [`readmes.rs`](readmes.rs): checks that each README names every file of its
+  folder

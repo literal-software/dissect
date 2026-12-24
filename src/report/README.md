@@ -1,0 +1,9 @@
+# Report
+
+Writes decisions for people and for scripts.
+
+- [`mod.rs`](mod.rs): what other modules use
+- [`summary.rs`](summary.rs): the overview of a selection
+- [`explanation.rs`](explanation.rs): the decision for one test
+- [`json.rs`](json.rs): all decisions as JSON
+- [`words.rs`](words.rs): a reason in words
