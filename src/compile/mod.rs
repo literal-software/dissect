@@ -9,4 +9,6 @@ mod build;
 mod summaries;
 pub(crate) mod wrapper;
 
-pub(crate) use build::{Build, Program, build, instrument};
+pub(crate) use build::{
+  Build, Program, build, instrument, prune, restore_times,
+};

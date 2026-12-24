@@ -18,7 +18,7 @@ use serde::{Deserialize, Serialize};
 pub(crate) use path::relative;
 pub(crate) use readable::Readable;
 pub(super) use walk::is_generated;
-pub(crate) use walk::mark_generated;
+pub(crate) use walk::{mark_generated, source_files};
 
 use super::{Settings, Workspace};
 use crate::fingerprint::{Digest, Hasher};

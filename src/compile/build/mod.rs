@@ -4,6 +4,8 @@ mod cargo;
 mod modules;
 mod native;
 mod program;
+mod prune;
+mod reuse;
 mod setup;
 
 use std::collections::HashSet;
@@ -11,6 +13,8 @@ use std::collections::HashSet;
 use anyhow::Result;
 
 pub(crate) use program::Program;
+pub(crate) use prune::prune;
+pub(crate) use reuse::restore_times;
 pub(crate) use setup::instrument;
 
 use super::summaries;
@@ -18,6 +22,7 @@ use crate::fingerprint::Index;
 use crate::project::{BuildOptions, Dependencies, Environment, Workspace};
 use cargo::compile;
 use modules::add_left_out;
+use reuse::remember;
 use setup::prepare;
 
 /// The test programs of the workspace and the functions in them.
@@ -29,6 +34,8 @@ pub(crate) struct Build {
   /// The source files of the workspace crates, with the modules and the
   /// packages that this build leaves out.
   pub sources: HashSet<String>,
+  /// The identities that Cargo gives the crates of this build.
+  pub crates: HashSet<String>,
 }
 
 /// Compiles the tests without running them.
@@ -44,7 +51,7 @@ pub(crate) fn build(
 ) -> Result<Build> {
   prepare(workspace, environment, dependencies)?;
 
-  let output = compile(workspace, options)?;
+  let output = remember(workspace, || compile(workspace, options))?;
   let mut summaries = summaries::read_all(&workspace.summary_folder())?;
 
   // The index needs only the definitions. A package that this build leaves
@@ -61,5 +68,6 @@ pub(crate) fn build(
     programs: output.programs,
     index: Index::new(summaries, dependencies),
     sources,
+    crates: output.crates,
   })
 }
