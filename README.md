@@ -1,0 +1,133 @@
+# cargo-dissect
+
+Run only the tests that your change affects.
+
+```console
+$ cargo dissect run
+19 of 294 tests to run
+  19  billing::terms::due changed (crates/billing/src/terms.rs:11)
+```
+
+`cargo dissect` records which functions each test runs. After a change it
+compiles the tests, compares the compiled functions with the recorded ones,
+and runs the tests that ran a changed function. A test that is new or that
+failed last time also runs.
+
+It compares compiled code and not source text. A new comment, a moved
+function or a reformatted file selects no test. A changed constant, macro or
+derived trait selects the tests whose compiled code it changes.
+
+It uses stable Rust, 1.88 or newer.
+
+## Start
+
+```bash
+cargo install --locked --git https://github.com/siavava/dissect
+cargo install --locked cargo-nextest
+cargo dissect run
+```
+
+The first run has no record, so it runs every test. Each later run updates
+the records of the tests that it runs.
+
+| Command | What it does |
+| --- | --- |
+| `cargo dissect run` | Runs the affected tests and updates their records |
+| `cargo dissect run --no-record` | Runs them without an update |
+| `cargo dissect status` | Shows which tests a run selects, and why |
+| `cargo dissect explain <test>` | Shows why one test is selected or skipped |
+| `cargo dissect record` | Runs every test and records it again |
+
+Options such as `--workspace`, `--package` and `--features` select what is
+built. Each set of these options has its own record. Arguments after `--` go
+to the test runner:
+
+```bash
+cargo dissect run --workspace -- --no-fail-fast
+```
+
+## Which tests run
+
+A test runs when one of these is true:
+
+- It has no record, or it failed last time.
+- A function that it ran changed or is gone. Code that a recording cannot
+  show counts as a part of the function that uses it. Examples are constants,
+  statics, derived traits and generic code from dependencies.
+- A file that it can read changed.
+- Code that runs before `main` changed.
+
+Every test runs when the compiler, the build settings, a `Cargo.toml` or
+`Cargo.lock` changes.
+
+Only a pass counts. A test that fails stays selected until it passes.
+
+## Files that tests read
+
+A recording does not show which files a test opens. For this reason, a change
+to a file that is not Rust source selects every test, unless a rule says which
+tests read it. The default ignores Markdown files, licences, `.github` and
+`.sqlx`.
+
+```toml
+[[workspace.metadata.dissect.files]]
+paths = ["crates/billing/data/**"]
+tests = ["billing::import *"]
+
+[workspace.metadata.dissect]
+ignore = ["**/*.md", "docs/**"]
+```
+
+A test has the name `<program> <path>`, as nextest prints it. The program is
+the name of the package, and `::` with the name of the file in `tests/`.
+
+A file that is compiled into the code, as with `include_str!`, needs no rule.
+
+## Test runners
+
+[cargo-nextest](https://nexte.st) is the default. It runs each test in its own
+process, so each test has its own record.
+
+`--runner cargo-test`, or `runner = "cargo-test"` in the settings, uses
+`cargo test`. It runs the tests of a program together, so `cargo dissect`
+selects whole programs.
+
+Both leave out doc tests. Run them with `cargo test --doc`.
+
+## CI
+
+One job builds the tests, selects them and splits them over a few machines. A
+small change needs one machine, or none.
+
+```yaml
+jobs:
+  tests:
+    uses: siavava/dissect/.github/workflows/test.yml@v0
+```
+
+[docs/ci.md](docs/ci.md) shows the workflow for a project whose tests need a
+database or keys, and the commands for other CI systems.
+
+## Limits
+
+- **Files:** A test that reads Rust source at run time, or a file that is also
+  compiled in, needs a rule in the settings.
+- **Outside services:** A changed database, network service or environment
+  variable selects no test.
+- **Processes:** A program that a test starts is recorded when it is a part of
+  the workspace. It is not recorded when the test clears its environment.
+- **Panic positions:** The line number in a panic message is not compared.
+- **Cross-compilation:** `--target` is not supported.
+
+Run every test from time to time, for example each night, with
+`cargo dissect record`. A selection that depends on recordings cannot know
+about these cases.
+
+[docs/how-it-works.md](docs/how-it-works.md) describes the method and how it is
+tested. [demo](demo) is a small application with 294 tests and ten example
+changes.
+
+## License
+
+Licensed under either of [Apache License 2.0](LICENSE-APACHE) or
+[MIT](LICENSE-MIT), at your option.

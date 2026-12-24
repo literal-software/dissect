@@ -1,0 +1,57 @@
+# How it works
+
+## Build
+
+`cargo dissect` starts Cargo with itself as the compiler wrapper of the
+workspace crates. The wrapper adds three options to each call of `rustc`:
+
+- `-Cinstrument-coverage`, so that each function counts its runs.
+- `-Ccodegen-units=1`, so that the crate has one file of LLVM IR.
+- `--emit=llvm-ir`, to write that file.
+
+The wrapper reads the IR and keeps a summary: one digest for each function and
+constant, and the names that it refers to. Then it deletes the IR. Cargo
+decides which crates to compile again, so an unchanged crate keeps its
+summary. This build has its own folder, `target/dissect`, and does not disturb
+your other builds.
+
+A digest leaves out what does not change the result of a test: metadata,
+coverage counters, the numbers of unnamed constants, the positions in panic
+messages and the crate hashes in symbol names.
+
+## Record
+
+The test runner starts each test through `cargo dissect`, which gives the test
+its own profile file. After the test, the file shows which functions ran, also
+in threads and in child processes. The record keeps their names and digests.
+
+Coverage counts the functions that you write. It does not count derived code,
+constants, or generic code from a dependency. For each counted function,
+`cargo dissect` follows the references to such items and adds their digests to
+the digest of the function. When a derived `Debug` changes, each function that
+uses it changes too.
+
+## Compare
+
+A test is affected when a function in its record has another digest now, or no
+longer exists. New code needs no rule of its own: a test can only reach a new
+function through a function that changed.
+
+The records belong to tests, not to a commit. A run replaces the records of
+the tests that it ran. The others stay correct, because nothing that they used
+changed.
+
+## Safety
+
+A tool that skips tests must not skip one that would fail. The repository
+checks this in three ways:
+
+- [`selection.rs`](../tests/commands/selection.rs) changes one thing at a time
+  in a sample project: a constant, a static, a macro, a default method, a
+  destructor, generated code and others. It compares the selection with the
+  tests that use the changed code.
+- [`demo.rs`](../tests/commands/demo.rs) applies each change in
+  [`demo/changes`](../demo/changes), runs every test, and checks that each test
+  that fails was selected.
+- The same file puts hundreds of bugs into the demo, one after another, and
+  makes the same check. CI runs it once a week.
