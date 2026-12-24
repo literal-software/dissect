@@ -1,6 +1,6 @@
 //! Turns a list of tests into nextest filter expressions.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use crate::record::TestId;
 
@@ -31,6 +31,13 @@ pub(super) fn expressions<'a>(
     .iter()
     .flat_map(|(id, names)| program(id, names))
     .collect()
+}
+
+/// The options that select the programs with these tests.
+pub(super) fn programs(tests: &BTreeSet<TestId>) -> Vec<String> {
+  let ids: BTreeSet<_> = tests.iter().map(|it| &it.program).collect();
+  let option = |id: &String| format!("--filterset=binary_id(={})", escaped(id));
+  ids.into_iter().map(option).collect()
 }
 
 /// Empties the longest lists until the rest fits. An empty list stands for

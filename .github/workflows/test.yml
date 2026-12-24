@@ -34,6 +34,9 @@ on:
 
 permissions:
   contents: read
+  # To find the record of a merged pull request.
+  actions: read
+  pull-requests: read
 
 jobs:
   plan:

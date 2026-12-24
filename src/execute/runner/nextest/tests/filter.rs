@@ -25,6 +25,23 @@ fn tests_are_grouped_by_program() {
 }
 
 #[test]
+fn an_archive_has_each_program_once() {
+  let tests = [
+    TestId::new("app", "one"),
+    TestId::new("app", "two"),
+    TestId::new("app::api", "three"),
+  ];
+
+  assert_eq!(
+    programs(&tests.into()),
+    [
+      "--filterset=binary_id(=app)",
+      "--filterset=binary_id(=app::api)"
+    ]
+  );
+}
+
+#[test]
 fn special_characters_are_escaped() {
   let tests = [TestId::new("app", "case(1, 2)")];
   assert_eq!(

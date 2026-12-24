@@ -1,21 +1,21 @@
 //! The files that go from the planning machine to the others.
 
 use std::collections::{BTreeSet, HashSet};
-use std::fs;
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
 
-use super::{Chunk, Document};
-use crate::fingerprint::Index;
+use super::Chunk;
+use crate::fingerprint::{Digest, Index};
 use crate::project::{BuildOptions, Environment, Files, Settings};
 use crate::record::{Snapshot, TestId};
-use crate::storage;
 
 /// Everything that a run and a merge need to know about the build.
 #[derive(Serialize, Deserialize)]
 pub(crate) struct Bundle {
+  /// The digest of everything that the result of the tests depends on.
+  pub state: Digest,
   /// The options of the build.
   pub options: BuildOptions,
   /// The compiler and the build settings.
@@ -39,28 +39,6 @@ pub(crate) struct Bundle {
 }
 
 impl Bundle {
-  /// Writes the bundle and its readable plan into a folder.
-  ///
-  /// # Errors
-  ///
-  /// Returns an error when a file cannot be written.
-  pub fn write(&self, folder: &Path) -> Result<()> {
-    storage::write(&folder.join("state"), self)?;
-    let plan = serde_json::to_string_pretty(&Document::of(self))?;
-    fs::write(folder.join("plan.json"), plan + "\n")?;
-    Ok(())
-  }
-
-  /// Reads a bundle.
-  ///
-  /// # Errors
-  ///
-  /// Returns an error when the folder holds no plan.
-  pub fn read(folder: &Path) -> Result<Self> {
-    storage::read(&folder.join("state"))
-      .with_context(|| format!("{} holds no plan", folder.display()))
-  }
-
   /// The file with the compiled tests.
   pub fn archive(folder: &Path) -> PathBuf {
     folder.join("tests.tar.zst")

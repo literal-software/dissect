@@ -7,7 +7,7 @@ use anyhow::Result;
 use crate::cli::arguments::{RecordOptions, RunOptions};
 use crate::cli::state::{Analysis, Project};
 use crate::process::exit_code;
-use crate::report::{Summary, count};
+use crate::report::{Summary, up_to_date};
 use crate::select::Selection;
 
 /// Runs the affected tests.
@@ -15,8 +15,7 @@ pub(in crate::cli) fn run(options: &RunOptions) -> Result<ExitCode> {
   let project = Project::open(&options.common)?;
 
   if project.is_settled() {
-    let tests = count(project.record.len(), "test");
-    println!("Nothing changed. {tests} up to date");
+    println!("{}", up_to_date(project.record.len()));
     return Ok(ExitCode::SUCCESS);
   }
 
