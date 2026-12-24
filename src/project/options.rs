@@ -1,0 +1,105 @@
+//! The Cargo options that select what is built.
+
+use clap::Args;
+
+use crate::fingerprint::{Digest, Hasher};
+
+/// The Cargo options that select packages, features and a profile.
+#[derive(Debug, Clone, Default, PartialEq, Args)]
+#[command(next_help_heading = "Build options")]
+pub struct BuildOptions {
+  /// Test only this package
+  #[arg(short, long, value_name = "NAME")]
+  pub package: Vec<String>,
+
+  /// Test all packages of the workspace
+  #[arg(long)]
+  pub workspace: bool,
+
+  /// Leave out this package
+  #[arg(long, value_name = "NAME", requires = "workspace")]
+  pub exclude: Vec<String>,
+
+  /// Enable these features
+  #[arg(short = 'F', long, value_name = "NAMES")]
+  pub features: Vec<String>,
+
+  /// Enable all features
+  #[arg(long)]
+  pub all_features: bool,
+
+  /// Disable the default features
+  #[arg(long)]
+  pub no_default_features: bool,
+
+  /// Build with this Cargo profile
+  #[arg(long, value_name = "NAME")]
+  pub cargo_profile: Option<String>,
+
+  /// Fail when Cargo.lock is out of date
+  #[arg(long)]
+  pub locked: bool,
+}
+
+impl BuildOptions {
+  /// The arguments for `cargo test`.
+  pub fn for_cargo(&self) -> Vec<String> {
+    self.arguments("--profile")
+  }
+
+  /// The arguments for `cargo nextest`, which uses `--profile` for its own
+  /// profiles.
+  pub fn for_nextest(&self) -> Vec<String> {
+    self.arguments("--cargo-profile")
+  }
+
+  /// A folder name for these options. Each set of options has its own build
+  /// and its own record.
+  pub fn folder(&self) -> String {
+    let build = Self {
+      locked: false,
+      ..self.clone()
+    };
+
+    if build == Self::default() {
+      return "default".to_owned();
+    }
+
+    let mut hasher = Hasher::default();
+    build
+      .for_cargo()
+      .iter()
+      .for_each(|argument| hasher.field(argument));
+    let digest: Digest = hasher.finish();
+    digest.to_string()[..12].to_owned()
+  }
+
+  fn arguments(&self, profile_flag: &str) -> Vec<String> {
+    let mut arguments = Vec::new();
+    let mut pairs = |flag: &str, values: &[String]| {
+      for value in values {
+        arguments.extend([flag.to_owned(), value.clone()]);
+      }
+    };
+
+    pairs("--package", &self.package);
+    pairs("--exclude", &self.exclude);
+    pairs("--features", &self.features);
+    pairs(profile_flag, self.cargo_profile.as_slice());
+
+    let switches = [
+      (self.workspace, "--workspace"),
+      (self.all_features, "--all-features"),
+      (self.no_default_features, "--no-default-features"),
+      (self.locked, "--locked"),
+    ];
+    let enabled = switches.iter().filter(|(enabled, _)| *enabled);
+    arguments.extend(enabled.map(|(_, flag)| (*flag).to_owned()));
+
+    arguments
+  }
+}
+
+#[cfg(test)]
+#[path = "options_tests.rs"]
+mod tests;
