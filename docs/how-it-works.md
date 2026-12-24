@@ -15,9 +15,12 @@ decides which crates to compile again, so an unchanged crate keeps its
 summary. This build has its own folder, `target/dissect`, and does not disturb
 your other builds.
 
-A digest leaves out what does not change the result of a test: metadata,
-coverage counters, the numbers of unnamed constants, the positions in panic
-messages and the crate hashes in symbol names.
+A digest leaves out the parts that do not change the result of a test:
+
+- metadata and coverage counters
+- the numbers of unnamed constants
+- the positions in panic messages
+- the crate hashes in symbol names
 
 ## Record
 
@@ -53,5 +56,5 @@ checks this in three ways:
 - [`demo.rs`](../tests/commands/demo.rs) applies each change in
   [`demo/changes`](../demo/changes), runs every test, and checks that each test
   that fails was selected.
-- The same file puts hundreds of bugs into the demo, one after another, and
-  makes the same check. CI runs it once a week.
+- The same file puts bugs into the demo, one after another, and makes the same
+  check. More than a hundred of them break a test. CI runs it once a week.

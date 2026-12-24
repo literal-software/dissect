@@ -40,6 +40,7 @@ pub fn split(
     return Vec::new();
   }
 
+  // Use as few chunks as the target time allows.
   let mut groups = groups(tests, &Times::new(tests, record), together);
   let total: u64 = groups.iter().map(|group| group.millis).sum();
   let target = u64::try_from(limits.target.as_millis()).unwrap_or(u64::MAX);

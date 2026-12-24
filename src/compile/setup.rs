@@ -51,6 +51,7 @@ pub fn prepare(workspace: &Workspace, environment: &Environment) -> Result<()> {
     clean_members(workspace)?;
   }
 
+  // Start again with an empty folder.
   if summaries.exists() {
     fs::remove_dir_all(&summaries)?;
   }

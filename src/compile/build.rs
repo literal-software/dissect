@@ -41,6 +41,7 @@ pub fn build(
 
   let output = compile(workspace, options)?;
   let mut summaries = summaries(&workspace.summary_folder())?;
+  // The index needs only the definitions.
   let sources = summaries
     .iter_mut()
     .flat_map(|it| it.sources.drain(..))

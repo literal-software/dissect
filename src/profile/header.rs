@@ -56,7 +56,10 @@ const VERSION_11: Format = Format {
 impl Layout {
   /// Reads the header.
   pub fn read(profile: &[u8]) -> Result<Self> {
-    ensure!(word(profile, 0)? == MAGIC, "it is no 64-bit LLVM profile");
+    ensure!(
+      word(profile, 0)? == MAGIC,
+      "it is not a 64-bit LLVM profile"
+    );
 
     let format = match word(profile, 1)? & VERSION_BITS {
       10 => VERSION_10,

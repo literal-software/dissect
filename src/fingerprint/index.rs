@@ -1,8 +1,8 @@
 //! All functions of a build, each with one digest.
 //!
-//! A recording lists only the functions that the coverage counts. The code
-//! that it cannot see (derived impls, generic code of dependencies, statics)
-//! is added to the digest of each counted function that refers to it.
+//! A recording lists only the functions that the coverage counts. It does not
+//! show derived impls, statics or generic code of dependencies. The digest of
+//! each counted function also covers the code of this kind that it refers to.
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 
@@ -160,6 +160,7 @@ impl Items {
     let mut positions: HashMap<String, usize> = HashMap::new();
     let definitions = summaries.into_iter().flat_map(|it| it.definitions);
 
+    // Several crates can hold a copy of one item.
     for definition in definitions {
       if let Some(&at) = positions.get(&definition.symbol) {
         join(&mut nodes[at], definition);
@@ -169,6 +170,7 @@ impl Items {
       }
     }
 
+    // Leave out names that no summary defines.
     let edges = nodes
       .iter()
       .map(|node| {

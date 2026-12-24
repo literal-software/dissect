@@ -50,7 +50,7 @@ fn each_bug_selects_every_test_that_it_breaks() {
   for bug in bugs(&project.path("crates")) {
     fs::write(&bug.path, &bug.after).unwrap();
 
-    // Some bugs do not compile, and they say nothing about the selection.
+    // Some bugs do not compile. They do not test the selection.
     if project.dissect(&["status"]).status.success() {
       let selected = project.selected();
       let failing = project.failing();

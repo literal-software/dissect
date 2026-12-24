@@ -47,7 +47,7 @@ fn compile(texts: &[String], stay_in_folder: bool) -> Result<GlobSet> {
     let glob = GlobBuilder::new(text)
       .literal_separator(stay_in_folder)
       .build()
-      .with_context(|| format!("`{text}` is no valid pattern"))?;
+      .with_context(|| format!("`{text}` is not a valid pattern"))?;
     builder.add(glob);
   }
 

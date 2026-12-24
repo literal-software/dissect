@@ -59,8 +59,8 @@ impl Execution<'_> {
   ///
   /// # Errors
   ///
-  /// Returns an error when the runner cannot start. A test that fails is no
-  /// error.
+  /// Returns an error when the runner cannot start. A test that
+  /// fails gives a status and not an error.
   pub fn run(
     self,
     programs: &[Program],

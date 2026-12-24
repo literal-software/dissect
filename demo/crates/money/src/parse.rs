@@ -3,7 +3,7 @@ use std::str::FromStr;
 
 use crate::{Amount, Currency};
 
-/// Why a text is no amount.
+/// Why a text is not an amount.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ParseError {
   Currency,

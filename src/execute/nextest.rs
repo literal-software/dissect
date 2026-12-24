@@ -106,6 +106,7 @@ fn finish(
   // A list that names whole programs can match nothing on this machine.
   command.args(["--no-tests", "pass"]);
 
+  // Select the tests.
   for expression in expressions(selected) {
     command.args(["-E", &expression]);
   }

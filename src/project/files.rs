@@ -37,6 +37,7 @@ impl Files {
     left_out.insert(std::path::absolute(record_file)?);
     let mut paths = Vec::new();
 
+    // Find the files.
     for entry in walk(workspace) {
       let entry = entry?;
       let name = relative(&workspace.root, entry.path());
@@ -47,6 +48,7 @@ impl Files {
       }
     }
 
+    // Hash them in parallel.
     let digests: Result<_> = paths
       .into_par_iter()
       .map(|(name, path)| {
@@ -152,7 +154,7 @@ fn is_generated(entry: &DirEntry) -> bool {
   entry.file_name() == ".git" || entry.path().join(CACHE_TAG).exists()
 }
 
-/// Marks a folder whose files are no part of the project.
+/// Marks a folder whose files do not belong to the project.
 ///
 /// # Errors
 ///

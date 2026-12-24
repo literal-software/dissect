@@ -3,7 +3,7 @@ use std::str::FromStr;
 
 use crate::Date;
 
-/// The text is no date such as `2026-03-31`.
+/// The text is not a date such as `2026-03-31`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ParseError;
 

@@ -32,6 +32,7 @@ pub fn run(
   programs: &[Program],
   selected: &BTreeSet<TestId>,
 ) -> Result<Finished> {
+  // Tell the worker which programs to run and which to skip.
   let tasks = programs
     .iter()
     .map(|program| {

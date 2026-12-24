@@ -110,6 +110,7 @@ impl Record {
     known: &BTreeSet<TestId>,
     traces: Vec<Trace>,
   ) {
+    // Entries from another environment do not count.
     if self.environment != *snapshot.environment {
       *self = Self::default();
       self.environment = snapshot.environment.clone();
@@ -123,6 +124,7 @@ impl Record {
       self.tests.insert(trace.test, entry);
     }
 
+    // Drop the deleted tests.
     self.tests.retain(|test, _| known.contains(test));
     self.silent.clone_from(snapshot.index.silent());
     self.sources.clone_from(snapshot.sources);
@@ -141,11 +143,12 @@ impl Record {
       .map(|it| index.by_reference(*it))
       .collect();
 
-    // A function that the build does not know has no digest to compare.
+    // A function that is not in the build has no digest to compare.
     let Some(ids) = ids.filter(|_| trace.passed) else {
       return Entry::failed(trace.millis);
     };
 
+    // Store the version that each function has now.
     let functions: BTreeSet<_> = ids
       .into_iter()
       .map(|id| self.versions.insert(Version::of(index.function(id))))

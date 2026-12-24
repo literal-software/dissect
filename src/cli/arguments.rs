@@ -176,7 +176,7 @@ fn duration(text: &str) -> Result<Duration> {
     "s" | "" => 1,
     "m" => 60,
     "h" => 60 * 60,
-    _ => bail!("`{unit}` is no unit of time. Use s, m or h"),
+    _ => bail!("`{unit}` is not a unit of time. Use s, m or h"),
   };
 
   Ok(Duration::from_secs(number.saturating_mul(seconds)))

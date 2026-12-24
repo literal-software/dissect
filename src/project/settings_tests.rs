@@ -38,5 +38,5 @@ fn an_unknown_setting_is_an_error() {
 #[test]
 fn a_pattern_with_a_syntax_error_is_an_error() {
   let error = parse(json!({ "ignore": ["a{b"] })).unwrap_err();
-  assert!(error.to_string().contains("`a{b` is no valid pattern"));
+  assert!(error.to_string().contains("`a{b` is not a valid pattern"));
 }

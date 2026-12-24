@@ -16,7 +16,7 @@ use arguments::{Cargo, Command};
 /// # Errors
 ///
 /// Returns an error when the command cannot do its work. A test that fails
-/// is no error: it gives an exit code.
+/// gives an exit code and not an error.
 pub fn run() -> Result<ExitCode> {
   let Cargo::Dissect(arguments) = Cargo::parse();
 

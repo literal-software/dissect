@@ -33,6 +33,7 @@ pub fn plan(options: &PlanOptions) -> Result<ExitCode> {
     analysis.select()
   };
 
+  // Show the selection before the slower steps.
   report(&Summary::new(&selection, analysis.words()), options)?;
 
   mark_generated(&options.out)?;
@@ -47,6 +48,7 @@ pub fn plan(options: &PlanOptions) -> Result<ExitCode> {
     limits,
   );
 
+  // Pack the compiled tests for the other machines.
   if !chunks.is_empty() {
     let execution = analysis.project.execution(&[]);
     archive(execution, &Bundle::archive(&options.out))?;
@@ -79,6 +81,7 @@ pub fn chunk(options: &RunOptions) -> Result<ExitCode> {
   let tests = &bundle.chunk(number)?.tests;
   let finished = run_archive(execution, &Bundle::archive(folder), tests)?;
 
+  // Keep the results, also when a test failed.
   let results = options.results.clone();
   let results = results.unwrap_or_else(|| results_file(folder, number));
   storage::write(&results, &finished.traces)?;
@@ -97,6 +100,7 @@ pub fn merge(options: &MergeOptions) -> Result<ExitCode> {
   let traces = read_results(options, &bundle)?;
   let verdict = Verdict::of(&bundle, &traces);
 
+  // Update the record before the verdict, so a failure loses nothing.
   let mut record = std::mem::take(&mut project.record);
   record.update(bundle.snapshot(), &bundle.all_tests, traces);
   project.record = record;

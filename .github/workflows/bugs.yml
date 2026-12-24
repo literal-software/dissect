@@ -1,4 +1,4 @@
-# Puts hundreds of bugs into the demo and checks that each test that they
+# Puts many bugs into the demo and checks that each test that they
 # break was selected.
 name: Bugs
 

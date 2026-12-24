@@ -44,6 +44,7 @@ fn has_run(
     .wrapping_add(record_offset)
     .wrapping_sub(layout.counters_delta);
 
+  // One byte above zero in any counter shows that the function ran.
   let count = read_u32(profile, record + layout.count_field)? as usize;
   let start = layout.counters + usize::try_from(offset)?;
   let counters = profile

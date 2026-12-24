@@ -49,6 +49,7 @@ impl Stored {
     let mut versions = Interner::default();
     let mut file_sets = Vec::new();
 
+    // Number the versions and the file sets in the order of their use.
     let tests = record
       .tests
       .iter()
@@ -91,6 +92,7 @@ impl Stored {
     let file_sets: Vec<_> = self.file_sets.into_iter().map(Rc::new).collect();
     let mut tests = BTreeMap::new();
 
+    // Look up the numbers of each entry.
     for stored in self.tests {
       let passed = stored
         .passed
