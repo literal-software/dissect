@@ -3,11 +3,16 @@
 ## Build
 
 `cargo dissect` starts Cargo with itself as the compiler wrapper of the
-workspace crates. The wrapper adds three options to each call of `rustc`:
+workspace crates. The wrapper adds these options to each call of `rustc`:
 
 - `-Cinstrument-coverage`, so that each function counts its runs.
-- `-Ccodegen-units=1`, so that the crate has one file of LLVM IR.
-- `--emit=llvm-ir`, to write that file.
+- `--emit=llvm-ir`, to write the LLVM IR of the crate.
+- `-Ccodegen-units=16`, so that LLVM compiles the crate in parallel. An
+  optimized build gets one unit, because LLVM inlines code inside a unit: with
+  several units, one change could move other code.
+- `-Cdebuginfo=line-tables-only`, to know the line of each function. A profile
+  without debug information gets none. `cargo dissect explain` then shows no
+  lines, and the build is faster.
 
 The wrapper reads the IR and keeps a summary: one digest for each function and
 constant, and the names that it refers to. Then it deletes the IR. Cargo
@@ -21,6 +26,7 @@ A digest leaves out the parts that do not change the result of a test:
 - the numbers of unnamed constants
 - the positions in panic messages
 - the crate hashes in symbol names
+- the linkage, which depends on the codegen units
 
 ## Record
 

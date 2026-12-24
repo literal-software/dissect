@@ -71,6 +71,14 @@ fn moved_code_keeps_its_digest() {
 }
 
 #[test]
+fn the_linkage_has_no_effect() {
+  let moved = MODULE.replace("define internal", "define hidden");
+  let show = "_RNvC3app4show";
+
+  assert_eq!(digest_of(MODULE, show), digest_of(&moved, show));
+}
+
+#[test]
 fn the_entry_point_of_a_test_program_is_left_out() {
   let entry =
     "define void @main() {\n  call void @_R4test16test_main_static()\n}\n";

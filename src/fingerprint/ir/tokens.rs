@@ -91,6 +91,41 @@ fn quoted_length(bytes: &[u8]) -> usize {
   inner.map_or(bytes.len(), |inner| inner + 2)
 }
 
+/// The words that say how a linker sees an item. They depend on the codegen
+/// units: an item that only its own unit uses is `internal`.
+const LINKAGE: [&str; 15] = [
+  "private",
+  "internal",
+  "available_externally",
+  "linkonce",
+  "linkonce_odr",
+  "weak",
+  "weak_odr",
+  "common",
+  "appending",
+  "external",
+  "dso_local",
+  "dso_preemptable",
+  "default",
+  "hidden",
+  "protected",
+];
+
+/// Removes the linkage from the start of a definition.
+pub(super) fn without_linkage(definition: &str) -> &str {
+  let mut rest = definition;
+
+  while let Some((word, after)) = rest.split_once(' ') {
+    if !LINKAGE.contains(&word) {
+      break;
+    }
+
+    rest = after;
+  }
+
+  rest
+}
+
 fn word_length(bytes: &[u8]) -> usize {
   let is_word = |byte: &&u8| {
     byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'.' | b'$' | b'-')
