@@ -25,6 +25,10 @@ use ir_files::IrFiles;
 /// folder for the summaries.
 pub(crate) const SUMMARY_FOLDER: &str = "CARGO_DISSECT_SUMMARIES";
 
+/// The variable that says whether the test programs keep the names of their
+/// functions.
+pub(crate) const FUNCTION_NAMES: &str = "CARGO_DISSECT_NAMES";
+
 /// The folder for the summaries, when Cargo started this program.
 pub(crate) fn summary_folder() -> Option<PathBuf> {
   env::var_os(SUMMARY_FOLDER).map(PathBuf::from)
@@ -83,6 +87,11 @@ fn options(invocation: &Invocation) -> Vec<&'static str> {
   } else {
     "-Ccodegen-units=16"
   });
+
+  // The names are about 40% of a test program, and only a backtrace needs them.
+  if env::var(FUNCTION_NAMES).is_ok_and(|value| value == "false") {
+    options.push("-Cstrip=symbols");
+  }
 
   // The line tables tell where a function is. A profile without debug
   // information gets none, because they take time.

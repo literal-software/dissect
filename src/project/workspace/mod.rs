@@ -63,10 +63,12 @@ impl Workspace {
   fn read(command: &MetadataCommand, options: &BuildOptions) -> Result<Self> {
     let metadata = command.exec().context("Cargo cannot read this project")?;
     let folder = metadata.target_directory.join("dissect");
+    let mut settings = Settings::read(&metadata)?;
+    settings.function_names |= options.function_names;
 
     Ok(Self {
       root: metadata.workspace_root.clone().into(),
-      settings: Settings::read(&metadata)?,
+      settings,
       folder: folder.join(options.folder()).into(),
       metadata,
     })

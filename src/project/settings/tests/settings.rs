@@ -11,6 +11,7 @@ fn an_empty_table_gives_the_defaults() {
   let settings = parse(json!({})).unwrap();
 
   assert_eq!(settings.runner, Runner::Nextest);
+  assert!(!settings.function_names);
   assert!(settings.ignore.match_path("docs/guide.md"));
   assert!(!settings.ignore.match_path("tests/data/users.json"));
 }

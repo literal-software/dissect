@@ -103,3 +103,25 @@ fn an_ignored_test_that_the_profile_leaves_out_does_not_count() {
   project.succeed(&run);
   assert!(project.succeed(&run).starts_with("Nothing changed."));
 }
+
+#[test]
+fn a_backtrace_names_the_functions_only_on_request() {
+  let project = Project::recorded();
+  project.edit(CART, "price).sum()", "price).sum::<u32>() + too_much()");
+  let path = project.path(CART);
+  let broken = "\nfn too_much() -> u32 {\n  panic!(\"no money\")\n}\n";
+  let source = fs::read_to_string(&path).unwrap() + broken;
+  fs::write(path, source).unwrap();
+
+  let report = project.crash(&["run"]);
+  assert!(report.contains("no money"), "{report}");
+  assert!(!report.contains("too_much"), "{report}");
+
+  // Another build of the same code selects only the test that failed.
+  let named = ["--function-names"];
+  assert_eq!(project.selected_by(&named), names(&["cart total"]));
+
+  let report = project.crash(&["run", "--function-names"]);
+  assert!(report.contains("too_much"), "{report}");
+  assert_eq!(project.selected(), names(&["cart total"]));
+}
