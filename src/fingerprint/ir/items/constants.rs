@@ -4,7 +4,7 @@ use std::collections::HashMap;
 use std::rc::Rc;
 
 use super::content::{Content, ContentWriter};
-use crate::fingerprint::ir::tokens::name_at_start;
+use crate::fingerprint::ir::tokens::{name_at_start, without_linkage};
 use crate::fingerprint::{Definition, Role, symbol};
 
 /// Prefixes of the globals that the coverage and the bitcode options add.
@@ -45,7 +45,7 @@ impl Constants {
 
     let local = value.starts_with("private") || value.starts_with("internal");
     let global = Global {
-      value: value.to_owned(),
+      value: without_linkage(value).to_owned(),
       anonymous: local && !symbol::is_mangled(name),
       placed: value.contains(", section \""),
     };

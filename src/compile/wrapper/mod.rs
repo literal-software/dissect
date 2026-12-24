@@ -2,34 +2,26 @@
 
 mod dependencies;
 mod invocation;
+mod ir_files;
 
 use std::env;
 use std::ffi::OsString;
-use std::fs::{self, File};
-use std::io::BufReader;
+use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
 
 use anyhow::{Context, Result};
-use tempfile::TempPath;
 
 use super::summaries;
-use crate::fingerprint::{Definition, Summary, ir};
+use crate::fingerprint::Summary;
 use crate::process::exit_code;
 use dependencies::sources;
 use invocation::Invocation;
+use ir_files::IrFiles;
 
 /// The variable that tells this program to act as the wrapper. It names the
 /// folder for the summaries.
 pub(crate) const SUMMARY_FOLDER: &str = "CARGO_DISSECT_SUMMARIES";
-
-/// Coverage needs one unit of IR for each crate. The line tables tell where a
-/// function is.
-const OPTIONS: [&str; 3] = [
-  "-Cinstrument-coverage",
-  "-Ccodegen-units=1",
-  "-Cdebuginfo=line-tables-only",
-];
 
 /// The folder for the summaries, when Cargo started this program.
 pub(crate) fn summary_folder() -> Option<PathBuf> {
@@ -53,11 +45,10 @@ pub(crate) fn run(arguments: &[OsString], folder: &Path) -> Result<ExitCode> {
     return Ok(exit_code(command.status()?));
   };
 
-  let ir = temporary_file(folder)?;
+  let ir = IrFiles::new(&invocation)?;
 
   if invocation.makes_test_code() {
-    command.args(OPTIONS);
-    command.arg(joined("--emit=llvm-ir=", &ir));
+    command.args(options(&invocation));
   }
 
   let status = command.status()?;
@@ -66,9 +57,9 @@ pub(crate) fn run(arguments: &[OsString], folder: &Path) -> Result<ExitCode> {
     return Ok(exit_code(status));
   }
 
-  // The file stays empty for a macro crate and a build script.
+  // A macro crate and a build script have no IR.
   let summary = Summary {
-    definitions: definitions(&ir)?,
+    definitions: ir.definitions()?,
     sources: sources_of(&invocation)?,
   };
   summaries::write(folder, &invocation.unique_name(), &summary)?;
@@ -76,9 +67,25 @@ pub(crate) fn run(arguments: &[OsString], folder: &Path) -> Result<ExitCode> {
   Ok(ExitCode::SUCCESS)
 }
 
-fn definitions(ir: &Path) -> Result<Vec<Definition>> {
-  let file = File::open(ir).context("rustc wrote no IR")?;
-  ir::read(BufReader::new(file)).context("cannot read the IR")
+/// The options that make rustc count each function and write its IR.
+fn options(invocation: &Invocation) -> Vec<&'static str> {
+  let mut options = vec!["-Cinstrument-coverage", "--emit=llvm-ir"];
+
+  // LLVM compiles the units in parallel. An optimized build inlines code only
+  // inside a unit, so several units would let one change move other code.
+  options.push(if invocation.is_optimized() {
+    "-Ccodegen-units=1"
+  } else {
+    "-Ccodegen-units=16"
+  });
+
+  // The line tables tell where a function is. A profile without debug
+  // information gets none, because they take time.
+  if invocation.has_debug_information() {
+    options.push("-Cdebuginfo=line-tables-only");
+  }
+
+  options
 }
 
 /// A crate without a dependency file, such as a check, has no known sources.
@@ -90,18 +97,4 @@ fn sources_of(invocation: &Invocation) -> Result<Vec<String>> {
   }
 
   Ok(sources(&fs::read_to_string(file)?, &env::current_dir()?))
-}
-
-/// The IR of a large crate takes gigabytes, so the file is deleted as soon
-/// as it is read.
-fn temporary_file(folder: &Path) -> Result<TempPath> {
-  fs::create_dir_all(folder)?;
-  let file = tempfile::Builder::new().suffix(".ll").tempfile_in(folder)?;
-  Ok(file.into_temp_path())
-}
-
-fn joined(option: &str, path: &Path) -> OsString {
-  let mut argument = OsString::from(option);
-  argument.push(path);
-  argument
 }

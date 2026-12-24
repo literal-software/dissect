@@ -31,6 +31,18 @@ fn a_check_a_macro_and_a_build_script_are_not_test_code() {
 }
 
 #[test]
+fn the_profile_sets_the_optimization_and_the_debug_information() {
+  let normal = parse("--crate-name app -C debuginfo=2").unwrap();
+  assert!(normal.has_debug_information() && !normal.is_optimized());
+
+  let release = parse("--crate-name app -C opt-level=3").unwrap();
+  assert!(release.is_optimized() && !release.has_debug_information());
+
+  let none = parse("--crate-name app -C opt-level=0 -C debuginfo=0").unwrap();
+  assert!(!none.is_optimized() && !none.has_debug_information());
+}
+
+#[test]
 fn a_question_compiles_nothing() {
   assert_eq!(parse("-vV"), None);
   assert_eq!(parse("- --crate-name ___ --print=file-names"), None);
