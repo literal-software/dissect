@@ -48,6 +48,8 @@ pub(crate) struct Function {
   pub source: Option<SourceLine>,
   /// The uncounted items of the workspace that the function reaches.
   pub silent: Vec<String>,
+  /// Whether a comment excludes the function from the selection.
+  pub ignored: bool,
 }
 
 impl Index {
@@ -68,6 +70,13 @@ impl Index {
     }
 
     index
+  }
+
+  /// Excludes the functions whose first line passes the test.
+  pub fn ignore(&mut self, is_ignored: impl Fn(&SourceLine) -> bool) {
+    for function in &mut self.functions {
+      function.ignored = function.source.as_ref().is_some_and(&is_ignored);
+    }
   }
 
   /// The function with this name.
@@ -104,6 +113,7 @@ impl Index {
       digest: reach[node],
       source: item.source.clone(),
       silent: items.silent_reached_from(node),
+      ignored: false,
     };
 
     let id = self.insert_function(function);

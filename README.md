@@ -105,6 +105,25 @@ the name of the package, and `::` with the name of the file in `tests/`.
 
 A file that is compiled into the code, as with `include_str!`, needs no rule.
 
+## Code that selects no test
+
+A comment on its own line excludes the function, the `impl` or the `mod` that
+comes next:
+
+```rust
+// dissect: ignore
+fn log_line(text: &str) {
+    eprintln!("{text}");
+}
+```
+
+A change inside it selects no test, and the tests that ran it stay up to date.
+Use it for code whose result no test checks, such as logs. A new name for the
+function still selects its tests, because their code changes too. When the
+comment is removed, the changes since then count.
+
+The comment does not cover derived traits, constants and statics.
+
 ## Test runners
 
 [cargo-nextest](https://nexte.st) is the default. It runs each test in its own

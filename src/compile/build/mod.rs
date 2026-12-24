@@ -1,6 +1,7 @@
 //! Builds the tests and joins the summaries of all crates.
 
 mod cargo;
+mod marks;
 mod native;
 mod program;
 mod prune;
@@ -22,6 +23,7 @@ use crate::project::{
   BuildOptions, Dependencies, Environment, Workspace, add_declared,
 };
 use cargo::compile;
+use marks::Marks;
 use reuse::remember;
 use setup::prepare;
 
@@ -64,9 +66,14 @@ pub(crate) fn build(
   add_declared(&mut sources, &workspace.root);
   summaries.push(output.native_code);
 
+  // Read the comments that exclude code.
+  let marks = Marks::read(&workspace.root, &sources);
+  let mut index = Index::new(summaries, dependencies);
+  index.ignore(|source| marks.contain(source));
+
   Ok(Build {
     programs: output.programs,
-    index: Index::new(summaries, dependencies),
+    index,
     sources,
     crates: output.crates,
   })

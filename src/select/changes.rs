@@ -42,6 +42,9 @@ impl Changes {
 fn cause(old: &Version, new: Option<&Function>) -> Option<Cause> {
   match new {
     None => Some(Cause::Removed),
+    // The record keeps the old digest, so the change counts again when the
+    // comment is gone.
+    Some(new) if new.ignored => None,
     Some(new) if new.digest == old.digest => None,
     Some(new) if new.own == old.own => Some(Cause::CodeItUses),
     Some(_) => Some(Cause::OwnCode),
