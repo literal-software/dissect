@@ -99,7 +99,9 @@ Both leave out doc tests. Run them with `cargo test --doc`.
 One job builds the tests, selects them and splits them over a few machines. A
 small change needs one machine, or none.
 
-The ready-made workflow has all the jobs:
+### One workflow
+
+Most projects need only this:
 
 ```yaml
 jobs:
@@ -107,8 +109,12 @@ jobs:
     uses: literal-software/dissect/.github/workflows/test.yml@v0
 ```
 
-A project whose tests need a database, keys or other steps calls the three
-actions in its own jobs:
+It has all the jobs. If your tests run with it, stop here.
+
+### Your own jobs (optional)
+
+Use the three actions in place of that workflow, not next to it, when your tests
+need a database, keys or other steps:
 
 ```yaml
 jobs:

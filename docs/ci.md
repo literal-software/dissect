@@ -40,10 +40,10 @@ The run shows these checks:
 | `all` | Run every test | `false` |
 | `runs-on` | The runner of every job | `ubuntu-latest` |
 
-## Your own jobs
+## Your own jobs (optional)
 
-A project whose tests need a service or a key uses the three actions in its
-own jobs:
+The ready-made workflow is enough for most projects. Use the three actions in
+place of it when the tests need a service or a key:
 
 ```yaml
 jobs:
