@@ -146,6 +146,10 @@ the build no longer uses are deleted, so the folder does not grow.
 Only runs on `main` save the folder, and only after a build. GitHub keeps 10 GB
 of caches for a repository and deletes the oldest ones first.
 
+`plan` downloads `cargo-dissect` itself from a release. When no release was
+built from exactly the source of the action, `plan` compiles the program and
+keeps it in the cache.
+
 In a job with several plans, the first one gets `cache: restore` and the last
 one `cache: save`. A plan between them gets `cache: "false"`.
 

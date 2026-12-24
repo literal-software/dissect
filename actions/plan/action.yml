@@ -57,15 +57,8 @@ runs:
     - id: source
       shell: bash
       env:
-        ACTION: ${{ github.action_path }}
-      run: |
-        cd "$ACTION/../.."
-        digest=$(
-          find Cargo.toml Cargo.lock src -type f | sort |
-            git hash-object --stdin-paths | git hash-object --stdin
-        )
-        echo "path=$PWD" >> "$GITHUB_OUTPUT"
-        echo "digest=$digest" >> "$GITHUB_OUTPUT"
+        SCRIPT: ${{ github.action_path }}/digest.sh
+      run: echo "digest=$("$SCRIPT")" >> "$GITHUB_OUTPUT"
 
     - id: program
       uses: actions/cache@v6
@@ -78,10 +71,10 @@ runs:
     - if: steps.program.outputs.cache-hit != 'true'
       shell: bash
       env:
-        SOURCE: ${{ steps.source.outputs.path }}
+        SCRIPT: ${{ github.action_path }}/install.sh
         ROOT: ${{ runner.temp }}/dissect
         CARGO_TARGET_DIR: ${{ runner.temp }}/dissect-build
-      run: cargo install --locked --path "$SOURCE" --root "$ROOT"
+      run: '"$SCRIPT" "$ROOT"'
 
     # Every job of a workflow has a cache of its own. The build folder is only
     # good for the same compiler.
