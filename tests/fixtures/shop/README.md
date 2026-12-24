@@ -9,3 +9,4 @@ it.
 - [`shop/data/`](shop/data/): a file that one test reads
 - [`shop/build.rs`](shop/build.rs): a build script
 - [`labels/`](labels/): a macro crate
+- [`units/`](units/): a crate from outside the workspace

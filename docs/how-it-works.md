@@ -40,6 +40,17 @@ constants, or generic code from a dependency. For each counted function,
 the digest of the function. When a derived `Debug` changes, each function that
 uses it changes too.
 
+A dependency is such an item too, with one digest for its version, its source,
+its features and all crates below it. A function uses a dependency when it
+refers to a name from that crate that no crate of the workspace defines. The
+result of a macro is a part of the code that calls it, so a macro crate needs
+no digest.
+
+Cargo gives a crate another identity when one of its dependencies changes, and
+rustc puts this identity into each `TypeId`. The wrapper passes an identity
+that stays the same, so code that does not use the dependency keeps its
+digest.
+
 ## Compare
 
 A test is affected when a function in its record has another digest now, or no

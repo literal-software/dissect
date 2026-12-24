@@ -44,3 +44,17 @@ fn home_crate_is_the_first_crate_of_the_path() {
 fn readable_shows_the_path_without_hashes() {
   assert_eq!(readable(CAPPED), "sample::capped");
 }
+
+#[test]
+fn roots_are_the_crates_that_can_hold_the_code() {
+  assert_eq!(roots(CAPPED), ["sample"]);
+  assert_eq!(roots(DEBUG), ["sample", "core"]);
+  assert_eq!(roots("memcpy"), [""; 0]);
+}
+
+#[test]
+fn roots_reads_the_older_names_too() {
+  let name = "_ZN47_$LT$log..Level$u20$as$u20$core..fmt..Debug$GT$3fmt\
+              17h0123456789abcdefE";
+  assert_eq!(roots(name), ["log", "core"]);
+}

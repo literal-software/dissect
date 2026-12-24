@@ -1,5 +1,6 @@
 //! Runs in place of rustc for one workspace crate.
 
+mod crate_id;
 mod dependencies;
 mod invocation;
 mod ir_files;
@@ -15,6 +16,7 @@ use anyhow::{Context, Result};
 use super::summaries;
 use crate::fingerprint::Summary;
 use crate::process::exit_code;
+use crate_id::with_stable_id;
 use dependencies::sources;
 use invocation::Invocation;
 use ir_files::IrFiles;
@@ -39,16 +41,19 @@ pub(crate) fn run(arguments: &[OsString], folder: &Path) -> Result<ExitCode> {
   let (rustc, arguments) =
     arguments.split_first().context("Cargo gave no compiler")?;
   let mut command = Command::new(rustc);
-  command.args(arguments);
 
   let Some(invocation) = Invocation::parse(arguments) else {
-    return Ok(exit_code(command.status()?));
+    return Ok(exit_code(command.args(arguments).status()?));
   };
 
   let ir = IrFiles::new(&invocation)?;
 
   if invocation.makes_test_code() {
+    let package = env::var_os("CARGO_PKG_NAME").unwrap_or_default();
+    command.args(with_stable_id(arguments, &package));
     command.args(options(&invocation));
+  } else {
+    command.args(arguments);
   }
 
   let status = command.status()?;

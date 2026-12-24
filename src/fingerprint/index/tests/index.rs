@@ -17,10 +17,24 @@ fn item(symbol: &str, code: &str, role: Role, uses: &[&str]) -> Definition {
 }
 
 fn index(definitions: Vec<Definition>) -> Index {
-  Index::new(vec![Summary {
+  index_with(definitions, &Dependencies::default())
+}
+
+fn index_with(
+  definitions: Vec<Definition>,
+  dependencies: &Dependencies,
+) -> Index {
+  let summary = Summary {
     definitions,
     sources: Vec::new(),
-  }])
+  };
+  Index::new(vec![summary], dependencies)
+}
+
+fn dependencies(version: &str) -> Dependencies {
+  let serde = ("serde".to_owned(), Digest::of(version));
+  let log = ("log".to_owned(), Digest::of("0.4"));
+  [serde, log].into_iter().collect()
 }
 
 fn digest_of(index: &Index, symbol: &str) -> Digest {
@@ -59,6 +73,25 @@ fn a_function_lists_the_uncounted_code_of_the_workspace() {
 
   assert_eq!(run.silent, [symbol::readable(DERIVED)]);
   assert_eq!(index.silent().len(), 1);
+}
+
+#[test]
+fn a_changed_dependency_reaches_the_functions_that_call_it() {
+  let app = |version: &str| {
+    let parse = "_RNvCs3_5serde5parse";
+    let definitions = vec![
+      item(RUN, "run", Role::Counted, &[parse]),
+      item(OTHER, "other", Role::Counted, &["_RNvCs4_4core3add"]),
+    ];
+    index_with(definitions, &dependencies(version))
+  };
+  let (before, after) = (app("1.0.1"), app("1.0.2"));
+
+  assert_ne!(digest_of(&before, RUN), digest_of(&after, RUN));
+  assert_eq!(digest_of(&before, OTHER), digest_of(&after, OTHER));
+
+  let run = after.by_name("_RNvC3app3run").unwrap();
+  assert_eq!(run.silent, ["the dependency serde"]);
 }
 
 #[test]

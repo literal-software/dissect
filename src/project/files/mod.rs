@@ -30,14 +30,16 @@ pub(crate) struct Files(BTreeMap<String, Digest>);
 
 impl Files {
   /// Reads the files of the workspace. It leaves out what git ignores, the
-  /// manifests, the target folders and the file with the records.
+  /// target folders and the file with the records. It also leaves out the
+  /// manifests and the lockfile, unless a rule says that tests read them.
   ///
   /// # Errors
   ///
   /// Returns an error when a file cannot be read.
   pub fn read(workspace: &Workspace, record_file: &Path) -> Result<Self> {
-    let mut left_out: HashSet<_> = workspace.manifests().into_iter().collect();
-    left_out.insert(std::path::absolute(record_file)?);
+    let record_file = std::path::absolute(record_file)?;
+    let mut manifests: HashSet<_> = workspace.manifests().into_iter().collect();
+    manifests.insert(workspace.lockfile());
     let mut paths = Vec::new();
 
     // Find the files.
@@ -46,7 +48,11 @@ impl Files {
       let name = relative(&workspace.root, entry.path());
       let is_file = entry.file_type().is_some_and(|kind| kind.is_file());
 
-      if is_file && !left_out.contains(entry.path()) {
+      let is_left_out = entry.path() == record_file
+        || manifests.contains(entry.path())
+          && !has_rule(&workspace.settings, &name);
+
+      if is_file && !is_left_out {
         paths.push((name, entry.into_path()));
       }
     }
@@ -117,11 +123,12 @@ impl FromIterator<(String, Digest)> for Files {
 
 /// A file with a rule is never ignored.
 fn is_ignored(settings: &Settings, path: &str) -> bool {
-  let has_rule = settings
-    .files
-    .iter()
-    .any(|rule| rule.paths.match_path(path));
-  !has_rule && settings.ignore.match_path(path)
+  !has_rule(settings, path) && settings.ignore.match_path(path)
+}
+
+fn has_rule(settings: &Settings, path: &str) -> bool {
+  let mut rules = settings.files.iter();
+  rules.any(|rule| rule.paths.match_path(path))
 }
 
 #[cfg(test)]

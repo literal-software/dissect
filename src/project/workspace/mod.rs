@@ -5,11 +5,11 @@ mod options;
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result};
-use cargo_metadata::{Metadata, MetadataCommand, Package};
+use cargo_metadata::{CargoOpt, Metadata, MetadataCommand, Package, Resolve};
 
 pub(crate) use options::BuildOptions;
 
-use super::Settings;
+use super::{Settings, host};
 
 /// A Cargo workspace and the folder that holds the data of this tool.
 pub(crate) struct Workspace {
@@ -30,10 +30,21 @@ impl Workspace {
   /// valid.
   pub fn find(options: &BuildOptions) -> Result<Self> {
     let mut command = MetadataCommand::new();
+    let mut other = vec![format!("--filter-platform={}", host()?)];
 
     if options.locked {
-      command.other_options(vec!["--locked".to_owned()]);
+      other.push("--locked".to_owned());
     }
+
+    // A named feature can belong to one package only, and Cargo then refuses
+    // it for the others. All features show at least the same dependencies.
+    if options.all_features || !options.features.is_empty() {
+      command.features(CargoOpt::AllFeatures);
+    } else if options.no_default_features {
+      command.features(CargoOpt::NoDefaultFeatures);
+    }
+
+    command.other_options(other);
 
     Self::read(&command, options)
   }
@@ -66,22 +77,24 @@ impl Workspace {
     self.metadata.workspace_packages()
   }
 
-  /// The folders of the packages outside the workspace that Cargo uses from
-  /// a path.
-  pub fn outside_packages(&self) -> Vec<&Path> {
+  /// The packages from outside the workspace.
+  pub fn dependencies(&self) -> Vec<&Package> {
     let members = &self.metadata.workspace_members;
-
-    self
-      .metadata
-      .packages
-      .iter()
-      .filter(|it| it.source.is_none() && !members.contains(&it.id))
-      .filter_map(|it| it.manifest_path.parent())
-      .map(cargo_metadata::camino::Utf8Path::as_std_path)
-      .collect()
+    let packages = self.metadata.packages.iter();
+    packages.filter(|it| !members.contains(&it.id)).collect()
   }
 
-  /// Every manifest of the workspace, and the lockfile.
+  /// Which package uses which, with the features that Cargo chose.
+  ///
+  /// # Errors
+  ///
+  /// Returns an error when Cargo gave no such graph.
+  pub fn resolve(&self) -> Result<&Resolve> {
+    let resolve = self.metadata.resolve.as_ref();
+    resolve.context("Cargo did not resolve the dependencies")
+  }
+
+  /// Every manifest of the workspace.
   pub fn manifests(&self) -> Vec<PathBuf> {
     let members = self.members();
     let mut paths: Vec<PathBuf> = members
@@ -89,10 +102,15 @@ impl Workspace {
       .map(|it| it.manifest_path.clone().into())
       .collect();
 
-    paths.extend(["Cargo.toml", "Cargo.lock"].map(|it| self.root.join(it)));
+    paths.push(self.root.join("Cargo.toml"));
     paths.sort();
     paths.dedup();
     paths
+  }
+
+  /// The lockfile.
+  pub fn lockfile(&self) -> PathBuf {
+    self.root.join("Cargo.lock")
   }
 
   /// The target folder of the project's normal builds.

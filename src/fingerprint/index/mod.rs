@@ -6,6 +6,7 @@
 
 mod components;
 mod items;
+mod outside;
 
 use std::collections::{BTreeMap, HashMap};
 
@@ -13,6 +14,7 @@ use md5::{Digest as _, Md5};
 use serde::{Deserialize, Serialize};
 
 use super::{Digest, Role, SourceLine, Summary, symbol};
+use crate::project::Dependencies;
 use items::Items;
 
 /// The position of a function in an [`Index`].
@@ -49,9 +51,9 @@ pub(crate) struct Function {
 }
 
 impl Index {
-  /// Joins the crates of a build.
-  pub fn new(summaries: Vec<Summary>) -> Self {
-    let items = Items::collect(summaries);
+  /// Joins the crates of a build with the crates that they depend on.
+  pub fn new(summaries: Vec<Summary>, dependencies: &Dependencies) -> Self {
+    let items = Items::collect(summaries, dependencies);
     let reach = items.reach();
     let mut index = Self {
       startup: items.startup(&reach),

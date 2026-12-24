@@ -7,7 +7,7 @@ use std::process::Command;
 use anyhow::{Context, Result, ensure};
 
 use crate::compile::wrapper::SUMMARY_FOLDER;
-use crate::project::{Environment, Workspace};
+use crate::project::{Dependencies, Environment, Workspace};
 
 /// Sets up a Cargo command so that it makes, or finds, the instrumented
 /// build.
@@ -32,8 +32,9 @@ pub(crate) fn instrument(
   Ok(())
 }
 
-/// Removes the compiled workspace crates when they belong to another
-/// environment. Their summaries could describe code that is no longer built.
+/// Removes the compiled workspace crates when Cargo gives the crates of this
+/// build other file names. The summaries of the old ones would stay and
+/// describe code that is no longer built.
 ///
 /// # Errors
 ///
@@ -41,9 +42,18 @@ pub(crate) fn instrument(
 pub(super) fn prepare(
   workspace: &Workspace,
   environment: &Environment,
+  dependencies: &Dependencies,
 ) -> Result<()> {
   let marker = workspace.environment_file();
-  let wanted = environment.digest().to_string();
+
+  // Cargo also puts the path of the compiler wrapper into the names.
+  let program = env::current_exe().context("cannot find this program")?;
+  let wanted = format!(
+    "{} {} {}",
+    environment.digest(),
+    dependencies.digest(),
+    program.display()
+  );
 
   if fs::read_to_string(&marker).is_ok_and(|found| found == wanted) {
     return Ok(());

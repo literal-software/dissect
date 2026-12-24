@@ -1,10 +1,13 @@
 //! The workspace: where it is, how it is set up and which files it has.
 
+mod dependencies;
 mod environment;
 mod files;
+mod manifest;
 mod settings;
 mod workspace;
 
+pub(crate) use dependencies::Dependencies;
 pub(crate) use environment::{Environment, host};
 pub(crate) use files::{Files, Readable, mark_generated, relative};
 #[cfg(test)]

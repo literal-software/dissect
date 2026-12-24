@@ -87,7 +87,7 @@ fn a_plan_packs_only_the_programs_with_selected_tests() {
   project.succeed(&["plan", "--all"]);
   assert!(packed_programs(&project).len() > 1);
 
-  project.edit("shop/src/shipping.rs", "2 + weight", "3 + weight - 1");
+  project.edit("shop/src/shipping.rs", "9 + weight", "10 + weight - 1");
   project.succeed(&["plan"]);
   assert_eq!(packed_programs(&project), names(&["shop::shipping"]));
   assert!(run_part(&project, 1));
