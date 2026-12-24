@@ -47,3 +47,15 @@ runs:
         key: >-
           dissect-record-${{ runner.os }}-${{ inputs.name }}-${{ github.run_id }}-${{
           github.run_attempt }}
+
+    # A merge of the pull request cannot read this cache. It finds the
+    # artifact by the head commit.
+    - if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+      uses: actions/upload-artifact@v7
+      with:
+        name: >-
+          dissect-record-${{ runner.os }}-${{ inputs.name }}-${{
+          github.event.pull_request.head.sha }}
+        path: ${{ inputs.working-directory }}/dissect-record
+        retention-days: 14
+        overwrite: true

@@ -7,7 +7,7 @@ use anyhow::{Result, bail};
 use super::results_file;
 use crate::cli::arguments::RunOptions;
 use crate::execute::{Execution, run_archive};
-use crate::plan::Bundle;
+use crate::plan::{Bundle, Plan};
 use crate::process::exit_code;
 use crate::project::{Runner, Workspace};
 use crate::storage;
@@ -18,7 +18,7 @@ pub(in crate::cli) fn chunk(options: &RunOptions) -> Result<ExitCode> {
     bail!("a part needs a plan and a number");
   };
 
-  let bundle = Bundle::read(folder)?;
+  let bundle = Plan::read(folder)?.into_tests()?;
   let execution = Execution {
     workspace: &Workspace::find(&bundle.options)?,
     options: &bundle.options,

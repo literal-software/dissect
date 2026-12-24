@@ -8,14 +8,22 @@ use super::results_file;
 use super::verdict::Verdict;
 use crate::cli::arguments::{Common, MergeOptions};
 use crate::cli::state::Project;
-use crate::plan::Bundle;
+use crate::plan::{Bundle, Plan};
 use crate::project::Runner;
 use crate::record::Trace;
+use crate::report::up_to_date;
 use crate::storage;
 
 /// Merges the results of all parts into the record.
 pub(in crate::cli) fn merge(options: &MergeOptions) -> Result<ExitCode> {
-  let bundle = Bundle::read(&options.plan)?;
+  let bundle = match Plan::read(&options.plan)? {
+    Plan::UpToDate(tests) => {
+      println!("{}", up_to_date(tests));
+      return Ok(ExitCode::SUCCESS);
+    }
+    Plan::Tests(bundle) => bundle,
+  };
+
   let mut project = Project::open(&Common {
     build: bundle.options.clone(),
     runner: Some(Runner::Nextest),

@@ -6,7 +6,7 @@ use super::Bundle;
 
 /// The content of `plan.json`.
 #[derive(Debug, Serialize)]
-pub(crate) struct Document {
+pub(super) struct Document {
   /// The number of tests that a full run would run.
   pub total: usize,
   /// The number of tests that run.
@@ -17,7 +17,7 @@ pub(crate) struct Document {
 
 /// One chunk of a plan.
 #[derive(Debug, Serialize)]
-pub(crate) struct ChunkDocument {
+pub(super) struct ChunkDocument {
   /// The number for `cargo dissect run --chunk`.
   pub number: usize,
   /// The expected time of all tests together, in milliseconds.
@@ -27,6 +27,15 @@ pub(crate) struct ChunkDocument {
 }
 
 impl Document {
+  /// Describes a plan without tests to run.
+  pub fn empty(total: usize) -> Self {
+    Self {
+      total,
+      selected: 0,
+      chunks: Vec::new(),
+    }
+  }
+
   /// Describes a bundle.
   pub fn of(bundle: &Bundle) -> Self {
     let chunks = bundle.chunks.iter().enumerate();

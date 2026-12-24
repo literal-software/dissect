@@ -97,6 +97,16 @@ runs:
         key: dissect-record-${{ runner.os }}-${{ inputs.name }}-${{ github.run_id }}
         restore-keys: dissect-record-${{ runner.os }}-${{ inputs.name }}-
 
+    - if: github.event_name == 'push'
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        ARTIFACT: dissect-record-${{ runner.os }}-${{ inputs.name }}
+        FOLDER: ${{ inputs.working-directory }}
+        SCRIPT: ${{ github.action_path }}/find-record.sh
+      run: >-
+        "$SCRIPT" "$GITHUB_REPOSITORY" "$GITHUB_SHA" "$ARTIFACT" "$FOLDER"
+
     - id: plan
       shell: bash
       working-directory: ${{ inputs.working-directory }}
