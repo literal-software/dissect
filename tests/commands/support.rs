@@ -4,6 +4,7 @@ use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
+use std::time::{Duration, SystemTime};
 
 use serde_json::Value;
 use tempfile::TempDir;
@@ -51,6 +52,12 @@ impl Project {
     fs::write(path, text.replace(before, after)).unwrap();
   }
 
+  /// Gives every file a new time, as a checkout does.
+  pub fn touch(&self) {
+    let time = SystemTime::now() + Duration::from_secs(2);
+    touch(self.folder.path(), time);
+  }
+
   /// Runs `cargo dissect` with these arguments.
   pub fn dissect(&self, arguments: &[&str]) -> Output {
     Command::new(env!("CARGO_BIN_EXE_cargo-dissect"))
@@ -58,6 +65,7 @@ impl Project {
       .args(arguments)
       .current_dir(self.folder.path())
       .env_remove("CARGO_TARGET_DIR")
+      .env("CARGO_TERM_COLOR", "never")
       .output()
       .unwrap()
   }
@@ -112,6 +120,23 @@ impl Project {
 /// The names as a set, to compare them with a selection.
 pub fn names(names: &[&str]) -> BTreeSet<String> {
   names.iter().map(|name| (*name).to_owned()).collect()
+}
+
+fn touch(folder: &Path, time: SystemTime) {
+  for entry in fs::read_dir(folder).unwrap() {
+    let path = entry.unwrap().path();
+
+    if path.ends_with("target") || path.ends_with("dissect-plan") {
+      continue;
+    }
+
+    if path.is_dir() {
+      touch(&path, time);
+    } else {
+      let file = fs::File::options().write(true).open(path).unwrap();
+      file.set_modified(time).unwrap();
+    }
+  }
 }
 
 fn copy(from: &Path, to: &Path) {

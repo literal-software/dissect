@@ -1,6 +1,6 @@
 //! Runs Cargo and collects what it made.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::io::{BufRead, BufReader};
 use std::process::{Command, Stdio};
 
@@ -9,6 +9,7 @@ use cargo_metadata::{Message, PackageId};
 
 use super::native::native_library;
 use super::program::Program;
+use super::prune::identities;
 use super::setup::instrument;
 use crate::fingerprint::Summary;
 use crate::project::{BuildOptions, Workspace};
@@ -19,6 +20,8 @@ pub(super) struct Output {
   pub programs: Vec<Program>,
   /// The libraries that build scripts compiled.
   pub native_code: Summary,
+  /// The identities of the crates in this build.
+  pub crates: HashSet<String>,
 }
 
 /// Compiles the tests.
@@ -53,19 +56,25 @@ fn read_messages(workspace: &Workspace, input: impl BufRead) -> Result<Output> {
     .collect();
   let mut programs = Vec::new();
   let mut native_code = Summary::default();
+  let mut crates = HashSet::new();
 
   for message in Message::parse_stream(input) {
     match message? {
       Message::CompilerArtifact(artifact) => {
+        let paths = artifact.filenames.iter();
+        crates.extend(paths.flat_map(|path| identities(path.as_str())));
+
         let package = members.get(&artifact.package_id);
         programs.extend(
           package.and_then(|name| Program::from_artifact(&artifact, name)),
         );
       }
-      Message::BuildScriptExecuted(script)
-        if members.contains_key(&script.package_id) =>
-      {
-        native_code.definitions.extend(native_library(&script)?);
+      Message::BuildScriptExecuted(script) => {
+        crates.extend(identities(script.out_dir.as_str()));
+
+        if members.contains_key(&script.package_id) {
+          native_code.definitions.extend(native_library(&script)?);
+        }
       }
       _ => {}
     }
@@ -74,5 +83,6 @@ fn read_messages(workspace: &Workspace, input: impl BufRead) -> Result<Output> {
   Ok(Output {
     programs,
     native_code,
+    crates,
   })
 }

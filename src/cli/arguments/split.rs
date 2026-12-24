@@ -31,6 +31,11 @@ pub(in crate::cli) struct PlanOptions {
   #[arg(long)]
   pub all: bool,
 
+  /// Use the target folder of an earlier run for files from a new checkout.
+  /// This changes the times of the files and deletes unused dependencies
+  #[arg(long)]
+  pub new_checkout: bool,
+
   /// Add an overview in Markdown to this file
   #[arg(long, value_name = "FILE")]
   pub summary: Option<PathBuf>,
