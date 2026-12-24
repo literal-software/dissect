@@ -179,6 +179,42 @@ fn a_watched_file_selects_every_test() {
   assert!(project.selected().contains("cart total"));
 }
 
+/// Excludes a function of the sample and records every test.
+fn recorded_with_mark() -> Project {
+  let project = Project::new();
+  project.edit(RECEIPT, ROW, &format!("{MARK}{ROW}"));
+  project.succeed(&["run"]);
+  project
+}
+
+const MARK: &str = "// dissect: ignore\n";
+const ROW: &str = "pub fn row(";
+const ROW_BODY: &str = "line!(item.label, item.price)";
+
+#[test]
+fn a_marked_function_selects_nothing() {
+  let project = recorded_with_mark();
+
+  let closure = "Some(item).map(|it| line!(it.label, 9)).unwrap()";
+  project.edit(RECEIPT, ROW_BODY, closure);
+  assert_eq!(project.selected(), names(&[]));
+
+  // The function beside it has no mark.
+  project.edit(RECEIPT, "{item:?}", "{item:#?}");
+  assert_eq!(project.selected(), names(&["receipt describe"]));
+}
+
+#[test]
+fn a_change_counts_again_without_its_mark() {
+  let project = recorded_with_mark();
+  project.edit(RECEIPT, ROW_BODY, "line!(item.label, 9)");
+  project.succeed(&["run"]);
+
+  project.edit(RECEIPT, MARK, "");
+  let expected = names(&["receipt row", "receipt row_in_a_thread"]);
+  assert_eq!(project.selected(), expected);
+}
+
 #[test]
 fn a_field_in_derived_code_selects_the_tests_that_print_it() {
   let project = Project::recorded();
