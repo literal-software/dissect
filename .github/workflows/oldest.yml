@@ -1,0 +1,54 @@
+name: Oldest Rust
+
+# The oldest supported compiler writes another version of the profile format
+# than the newest, so the tests run with it too. One run a day is enough: the
+# CI of each pull request compiles the code with it.
+
+on:
+  schedule:
+    - cron: "17 5 * * *"
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  RUSTUP_TOOLCHAIN: "1.88"
+
+jobs:
+  change:
+    name: Look for a change
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    outputs:
+      green-runs: ${{ steps.earlier.outputs.count }}
+    steps:
+      - id: earlier
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUNS: repos/${{ github.repository }}/actions/workflows/oldest.yml/runs
+        run: |
+          count=$(gh api "$RUNS?head_sha=$GITHUB_SHA&status=success" \
+            --jq .total_count)
+          echo "Green runs of this commit: $count"
+          echo "count=$count" >> "$GITHUB_OUTPUT"
+
+  # A manual run always tests. After a red run, the next day tests again.
+  test:
+    name: Test
+    needs: change
+    if: >-
+      github.event_name == 'workflow_dispatch'
+      || needs.change.outputs.green-runs == '0'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup toolchain install "$RUSTUP_TOOLCHAIN"
+      - uses: Swatinem/rust-cache@v2
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: nextest
+      - run: cargo nextest run --locked --no-fail-fast

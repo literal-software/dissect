@@ -30,25 +30,21 @@ jobs:
       - run: cargo +stable doc --no-deps --locked
         env:
           RUSTDOCFLAGS: -D warnings
+      # The oldest supported compiler must accept the code.
+      - run: rustup toolchain install 1.88 --profile minimal
+      - run: cargo +1.88 check --all-targets --locked
       - run: npx --yes markdownlint-cli2@0.24.0
 
-  # The oldest supported compiler writes another version of the profile
-  # format than the newest.
+  # oldest.yml runs the tests with the oldest supported compiler.
   test:
-    name: Test with Rust ${{ matrix.toolchain }}
+    name: Test
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    strategy:
-      fail-fast: false
-      matrix:
-        toolchain: ["1.88", stable]
-    env:
-      RUSTUP_TOOLCHAIN: ${{ matrix.toolchain }}
     steps:
       - uses: actions/checkout@v7
-      - run: rustup toolchain install "$RUSTUP_TOOLCHAIN"
+      - run: rustup toolchain install stable
       - uses: Swatinem/rust-cache@v2
       - uses: taiki-e/install-action@v2
         with:
           tool: nextest
-      - run: cargo nextest run --locked --no-fail-fast
+      - run: cargo +stable nextest run --locked --no-fail-fast
