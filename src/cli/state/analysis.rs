@@ -6,7 +6,7 @@ use super::Project;
 use crate::compile::Build;
 use crate::execute::Tests;
 use crate::plan::{Bundle, Chunk};
-use crate::project::Files;
+use crate::project::{Files, Named};
 use crate::record::{Snapshot, Trace};
 use crate::report::Words;
 use crate::select::Selection;
@@ -18,6 +18,8 @@ pub(in crate::cli) struct Analysis {
   pub tests: Tests,
   /// The files that can be the input of a test.
   pub(super) relevant: Files,
+  /// The paths that the source files name.
+  pub(super) named: Named,
 }
 
 impl Analysis {
@@ -28,6 +30,7 @@ impl Analysis {
       index: &self.build.index,
       files: &self.relevant,
       sources: &self.build.sources,
+      named: &self.named,
       settings: &self.project.workspace.settings,
     }
   }
@@ -55,6 +58,7 @@ impl Analysis {
       index: self.build.index,
       files: self.relevant,
       sources: self.build.sources,
+      named: self.named,
       settings: self.project.workspace.settings,
       all_tests: self.tests.all,
       active_tests: self.tests.active,

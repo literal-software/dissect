@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 
 use super::Chunk;
 use crate::fingerprint::{Digest, Index};
-use crate::project::{BuildOptions, Environment, Files, Settings};
+use crate::project::{BuildOptions, Environment, Files, Named, Settings};
 use crate::record::{Snapshot, TestId};
 
 /// Everything that a run and a merge need to know about the build.
@@ -26,6 +26,8 @@ pub(crate) struct Bundle {
   pub files: Files,
   /// The source files of the workspace crates.
   pub sources: HashSet<String>,
+  /// The paths that the source files name.
+  pub named: Named,
   /// The settings of the project.
   pub settings: Settings,
   /// Every test of the project.
@@ -67,6 +69,7 @@ impl Bundle {
       index: &self.index,
       files: &self.files,
       sources: &self.sources,
+      named: &self.named,
       settings: &self.settings,
     }
   }

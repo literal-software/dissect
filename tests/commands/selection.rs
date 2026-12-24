@@ -124,6 +124,61 @@ fn a_data_file_selects_the_tests_of_its_rule() {
   check("shop/data/prices.txt", "tea 3", "tea 4", &["files prices"]);
 }
 
+/// Removes the settings of the sample and records every test.
+fn recorded_with(settings: &str) -> Project {
+  let project = Project::new();
+  let path = project.path("Cargo.toml");
+  let text = fs::read_to_string(&path).unwrap();
+  let (workspace, _) = text.split_once("[workspace.metadata").unwrap();
+
+  fs::write(&path, format!("{workspace}{settings}")).unwrap();
+  fs::write(project.path("notes.txt"), "one").unwrap();
+  project.succeed(&["run"]);
+  project
+}
+
+#[test]
+fn a_file_that_no_code_names_selects_nothing() {
+  let project = recorded_with("");
+
+  project.edit("notes.txt", "one", "two");
+  assert_eq!(project.selected(), names(&[]));
+}
+
+#[test]
+fn a_file_that_the_code_names_selects_without_a_rule() {
+  let project = recorded_with("");
+
+  project.edit("shop/data/prices.txt", "tea 3", "tea 4");
+  assert!(project.selected().contains("files prices"));
+}
+
+#[test]
+fn a_deleted_file_that_the_code_names_selects_its_tests() {
+  let project = recorded_with("");
+
+  fs::remove_file(project.path("shop/data/prices.txt")).unwrap();
+  assert!(project.selected().contains("files prices"));
+}
+
+#[test]
+fn a_file_that_the_code_names_anew_selects_only_the_changed_test() {
+  let project = recorded_with("");
+
+  let read = "std::fs::read(\"../notes.txt\").unwrap();\n  let text =";
+  project.edit("shop/tests/files.rs", "let text =", read);
+  assert_eq!(project.selected(), names(&["files prices"]));
+}
+
+#[test]
+fn a_watched_file_selects_every_test() {
+  let settings = "[workspace.metadata.dissect]\nwatch = [\"*.txt\"]\n";
+  let project = recorded_with(settings);
+
+  project.edit("notes.txt", "one", "two");
+  assert!(project.selected().contains("cart total"));
+}
+
 #[test]
 fn a_field_in_derived_code_selects_the_tests_that_print_it() {
   let project = Project::recorded();

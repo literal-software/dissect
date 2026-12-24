@@ -66,10 +66,20 @@ Only a pass counts. A test that fails stays selected until it passes.
 
 ## Files that tests read
 
-A recording does not show which files a test opens. For this reason, a change
-to a file that is not Rust source selects every test, unless a rule says which
-tests read it. The default ignores Markdown files, licences, `.github` and
-`.sqlx`.
+A change to a file that is not Rust source selects no test, unless the code
+names the file. A string in the source can name:
+
+- the file: `"data/prices.csv"`, or only `"prices.csv"`
+- a folder around it: `"data"`, or the start of `"data/{name}.csv"`
+
+Such a file counts for the tests that can reach the code: their package uses the
+package that names it, or they started its program. When only one program in
+`tests/` names the file, it counts for the tests of that program.
+
+The snapshots of insta and the failed cases of proptest count for the tests of
+their package.
+
+The settings change this:
 
 ```toml
 [[workspace.metadata.dissect.files]]
@@ -77,8 +87,18 @@ paths = ["crates/billing/data/*.csv"]
 tests = ["billing::import *"]
 
 [workspace.metadata.dissect]
+watch = ["migrations/**"]
 ignore = ["**/*.md", "docs/**"]
 ```
+
+| Setting | What a change to the file selects |
+| --- | --- |
+| `files` | The tests of the rule |
+| `watch` | Every test. `["**"]` watches the whole project |
+| `ignore` | No test, although the code names the file |
+
+A rule comes first, then `watch`, then `ignore`. The default of `ignore` has
+Markdown files, licences, `.github` and `.sqlx`.
 
 A test has the name `<program> <path>`, as nextest prints it. The program is
 the name of the package, and `::` with the name of the file in `tests/`.
@@ -176,6 +196,9 @@ commands for other CI systems.
 - **Files that no module declares:** A Rust file that no compiled file declares
   with `mod` counts as a file that any test can read. If no test reads it, add
   it to `ignore`.
+- **Paths from other places:** A path that the code calculates, or that comes
+  from an environment variable, does not name the file. Add such a file to
+  `watch`, or give it a rule.
 - **Outside services:** A changed database, network service or environment
   variable selects no test.
 - **Processes:** A program that a test starts is recorded when it is a part of

@@ -3,7 +3,7 @@
 use std::collections::HashSet;
 
 use crate::fingerprint::Index;
-use crate::project::{Environment, Files, Readable, Settings};
+use crate::project::{Environment, Files, Named, Readable, Settings};
 
 /// The state of the project that a run belongs to.
 #[derive(Clone, Copy)]
@@ -16,6 +16,8 @@ pub(crate) struct Snapshot<'a> {
   pub files: &'a Files,
   /// The source files of the workspace crates.
   pub sources: &'a HashSet<String>,
+  /// The paths that the source files name.
+  pub named: &'a Named,
   /// The settings of the project.
   pub settings: &'a Settings,
 }
@@ -23,6 +25,6 @@ pub(crate) struct Snapshot<'a> {
 impl Snapshot<'_> {
   /// The files that each test can read while it runs.
   pub fn readable(&self) -> Readable<'_> {
-    Readable::new(self.files, self.settings, self.sources)
+    Readable::new(self.files, self.settings, self.sources, self.named)
   }
 }

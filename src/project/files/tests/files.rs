@@ -30,6 +30,17 @@ fn a_rule_wins_over_the_ignored_files() {
 }
 
 #[test]
+fn a_watched_file_is_not_ignored() {
+  let settings = Settings {
+    watch: patterns(&["docs/*.md"]),
+    ..Settings::default()
+  };
+
+  assert!(!is_ignored(&settings, "docs/guide.md"));
+  assert!(is_ignored(&settings, "README.md"));
+}
+
+#[test]
 fn an_ignored_file_is_relevant_when_it_is_compiled() {
   let all = files(&["README.md", "docs/guide.md", "src/lib.rs"]);
   let compiled = HashSet::from(["README.md".to_owned()]);

@@ -79,13 +79,37 @@ fn reasons(
 
   let mut reasons = changed_functions(changes, passed);
   let files = passed.files.changes(&readable.by(&test.to_string()));
-  reasons.extend(files.into_iter().map(Reason::File));
+
+  if !files.is_empty() {
+    let ran = source_files(record, snapshot, passed);
+    let counted = files.into_iter();
+    let counted = counted.filter(|path| readable.counts(path, test, &ran));
+    reasons.extend(counted.map(Reason::File));
+  }
 
   if passed.startup != snapshot.index.startup() {
     reasons.push(Reason::Startup);
   }
 
   reasons
+}
+
+/// The source files of the functions that the test ran.
+fn source_files<'a>(
+  record: &Record,
+  snapshot: Snapshot<'a>,
+  passed: &Passed,
+) -> Vec<&'a str> {
+  let functions = passed.functions.iter();
+  let mut files: Vec<_> = functions
+    .map(|it| record.versions.get(*it))
+    .filter_map(|it| snapshot.index.by_name(&it.name)?.source.as_ref())
+    .map(|source| source.file.as_str())
+    .collect();
+
+  files.sort_unstable();
+  files.dedup();
+  files
 }
 
 fn changed_functions(changes: &Changes, passed: &Passed) -> Vec<Reason> {
