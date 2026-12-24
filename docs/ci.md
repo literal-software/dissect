@@ -1,0 +1,127 @@
+# CI
+
+## The ready-made workflow
+
+```yaml
+name: Tests
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "0 3 * * *"
+
+jobs:
+  tests:
+    uses: siavava/dissect/.github/workflows/test.yml@v0
+    with:
+      options: --workspace --all-features
+      all: ${{ github.event_name == 'schedule' }}
+```
+
+The nightly run selects every test, as a check on the records.
+
+The check `tests / Tests` has the same name for any number of jobs, so a
+branch rule can require it.
+
+| Input | Meaning | Default |
+| --- | --- | --- |
+| `options` | Options for `cargo dissect` | `--workspace` |
+| `target-time` | How long the tests of one job may take, added up | `2m` |
+| `max-jobs` | The highest number of jobs | `8` |
+| `all` | Run every test | `false` |
+| `runs-on` | The runner of every job | `ubuntu-latest` |
+
+## Your own jobs
+
+A project whose tests need a service or a key uses the three actions in its
+own jobs:
+
+```yaml
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      chunks: ${{ steps.plan.outputs.chunks }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: plan
+        uses: siavava/dissect/actions/plan@v0
+        with:
+          options: --workspace
+
+  run:
+    needs: plan
+    if: needs.plan.outputs.chunks != '[]'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        chunk: ${{ fromJSON(needs.plan.outputs.chunks) }}
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: siavava/dissect/actions/run@v0
+        with:
+          chunk: ${{ matrix.chunk }}
+        env:
+          DATABASE_URL: postgres://postgres:postgres@localhost/postgres
+
+  tests:
+    needs: [plan, run]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: siavava/dissect/actions/merge@v0
+        with:
+          options: --workspace
+```
+
+- **`plan`** restores the record from the cache, compiles the tests once and
+  writes the plan. The summary page of the run shows how many tests are
+  selected, and why.
+- **`run`** runs one part from the compiled tests. It compiles nothing.
+- **`merge`** saves the results of all parts, also when a test failed. It fails
+  when a test failed or did not run.
+
+A project with several sets of options gives each of them a `name`, and uses
+the same name in all three actions.
+
+GitHub lets a pull request read the caches of its base branch. A new branch
+therefore starts with the record of `main`.
+
+## How a run is split
+
+`plan` adds up the recorded time of the selected tests and makes one part for
+each `target-time`, up to `max-jobs`. The parts take about the same time.
+
+Tests that must run on one machine, for example because they share an account,
+get a rule in `Cargo.toml`:
+
+```toml
+[workspace.metadata.dissect]
+together = [["my-crate::api accounts::*"]]
+```
+
+## Other CI systems
+
+The actions call these commands:
+
+```bash
+cargo dissect plan --target-time 2m --max-jobs 8 --out dissect-plan
+cargo dissect run --plan dissect-plan --chunk 1
+cargo dissect merge --plan dissect-plan
+```
+
+1. Copy `dissect-plan` from the first machine to the others.
+   `dissect-plan/plan.json` lists the parts.
+2. Run one part on each machine. It writes `dissect-plan/results-<number>`.
+3. Copy the results into `dissect-plan` on the last machine and merge them.
+4. Keep the record between runs. `--record-file` sets its place.

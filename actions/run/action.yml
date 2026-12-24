@@ -1,0 +1,47 @@
+name: Run a part of the tests
+description: Runs one part of a plan, without compiling the tests again
+
+inputs:
+  chunk:
+    description: The number of the part, from the matrix
+    required: true
+  name:
+    description: The name that the plan has
+    default: default
+  arguments:
+    description: Options for nextest, such as `--no-fail-fast`
+    default: --no-fail-fast
+  working-directory:
+    description: The folder of the Cargo workspace
+    default: .
+
+runs:
+  using: composite
+  steps:
+    - uses: taiki-e/install-action@v2
+      with:
+        tool: nextest
+
+    - uses: actions/download-artifact@v8
+      with:
+        name: dissect-plan-${{ inputs.name }}
+        path: ${{ inputs.working-directory }}/dissect-plan
+
+    - shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        CHUNK: ${{ inputs.chunk }}
+        ARGUMENTS: ${{ inputs.arguments }}
+      run: |
+        # An artifact does not keep the permission to run a file.
+        chmod +x dissect-plan/cargo-dissect
+
+        # shellcheck disable=SC2086 # The arguments are several words.
+        dissect-plan/cargo-dissect dissect run --plan dissect-plan --chunk "$CHUNK" -- $ARGUMENTS
+
+    - if: ${{ !cancelled() }}
+      uses: actions/upload-artifact@v7
+      with:
+        name: dissect-results-${{ inputs.name }}-${{ inputs.chunk }}
+        path: ${{ inputs.working-directory }}/dissect-plan/results-*
+        overwrite: true

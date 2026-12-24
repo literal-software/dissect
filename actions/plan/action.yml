@@ -1,0 +1,127 @@
+name: Plan the tests
+description: >-
+  Builds the tests once, selects those that the change affects and splits them
+  over jobs
+
+inputs:
+  name:
+    description: A name for this set of build options, if the project has several
+    default: default
+  options:
+    description: Options for cargo dissect, such as `--workspace --all-features`
+    default: ""
+  target-time:
+    description: How long the tests of one job may take, added up
+    default: 2m
+  max-jobs:
+    description: The highest number of jobs
+    default: "8"
+  all:
+    description: Set to `true` to run every test
+    default: "false"
+  cache:
+    description: Set to `false` to keep no compiled dependencies in the cache
+    default: "true"
+  working-directory:
+    description: The folder of the Cargo workspace
+    default: .
+
+outputs:
+  chunks:
+    description: The numbers of the jobs as a JSON list, for a matrix
+    value: ${{ steps.plan.outputs.chunks }}
+  selected:
+    description: The number of tests that run
+    value: ${{ steps.plan.outputs.selected }}
+
+runs:
+  using: composite
+  steps:
+    - uses: taiki-e/install-action@v2
+      with:
+        tool: nextest
+
+    - id: source
+      shell: bash
+      env:
+        ACTION: ${{ github.action_path }}
+      run: |
+        cd "$ACTION/../.."
+        digest=$(
+          find Cargo.toml Cargo.lock src -type f | sort |
+            git hash-object --stdin-paths | git hash-object --stdin
+        )
+        echo "path=$PWD" >> "$GITHUB_OUTPUT"
+        echo "digest=$digest" >> "$GITHUB_OUTPUT"
+
+    - id: program
+      uses: actions/cache@v6
+      with:
+        path: ${{ runner.temp }}/dissect
+        key: >-
+          dissect-program-${{ runner.os }}-${{ runner.arch }}-${{
+          steps.source.outputs.digest }}
+
+    - if: steps.program.outputs.cache-hit != 'true'
+      shell: bash
+      env:
+        SOURCE: ${{ steps.source.outputs.path }}
+        ROOT: ${{ runner.temp }}/dissect
+        CARGO_TARGET_DIR: ${{ runner.temp }}/dissect-build
+      run: cargo install --locked --path "$SOURCE" --root "$ROOT"
+
+    - if: inputs.cache == 'true'
+      id: compiler
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      run: >-
+        echo "digest=$(rustc -vV | git hash-object --stdin)"
+        >> "$GITHUB_OUTPUT"
+
+    - if: inputs.cache == 'true'
+      uses: actions/cache@v6
+      with:
+        path: |
+          ~/.cargo/registry/cache
+          ~/.cargo/registry/index
+          ~/.cargo/git/db
+          ${{ inputs.working-directory }}/target/dissect
+        key: >-
+          dissect-build-${{ runner.os }}-${{ inputs.name }}-${{
+          steps.compiler.outputs.digest }}-${{ hashFiles(format(
+          '{0}/Cargo.lock', inputs.working-directory)) }}
+
+    - uses: actions/cache/restore@v6
+      with:
+        path: ${{ inputs.working-directory }}/dissect-record
+        key: dissect-record-${{ runner.os }}-${{ inputs.name }}-${{ github.run_id }}
+        restore-keys: dissect-record-${{ runner.os }}-${{ inputs.name }}-
+
+    - id: plan
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        OPTIONS: ${{ inputs.options }}
+        TARGET_TIME: ${{ inputs.target-time }}
+        MAX_JOBS: ${{ inputs.max-jobs }}
+        ALL: ${{ inputs.all == 'true' && '--all' || '' }}
+        PROGRAM: ${{ runner.temp }}/dissect/bin/cargo-dissect
+      run: |
+        # shellcheck disable=SC2086 # The options are several words.
+        "$PROGRAM" dissect plan $OPTIONS $ALL \
+          --target-time "$TARGET_TIME" --max-jobs "$MAX_JOBS" \
+          --record-file dissect-record --summary "$GITHUB_STEP_SUMMARY"
+
+        # The other jobs use the same program.
+        cp "$PROGRAM" dissect-plan/
+
+        plan=dissect-plan/plan.json
+        echo "chunks=$(jq -c '[.chunks[].number]' "$plan")" >> "$GITHUB_OUTPUT"
+        echo "selected=$(jq .selected "$plan")" >> "$GITHUB_OUTPUT"
+
+    - uses: actions/upload-artifact@v7
+      with:
+        name: dissect-plan-${{ inputs.name }}
+        path: ${{ inputs.working-directory }}/dissect-plan
+        compression-level: 0
+        overwrite: true

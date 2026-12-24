@@ -1,0 +1,80 @@
+# A ready-made test workflow for other projects:
+#
+#   jobs:
+#     tests:
+#       uses: siavava/dissect/.github/workflows/test.yml@v0
+#
+# A project whose tests need a database or keys builds its own jobs from the
+# three actions instead. See docs/ci.md.
+name: Affected tests
+
+on:
+  workflow_call:
+    inputs:
+      options:
+        description: Options for cargo dissect, such as `--workspace`
+        type: string
+        default: --workspace
+      target-time:
+        description: How long the tests of one job may take, added up
+        type: string
+        default: 2m
+      max-jobs:
+        description: The highest number of jobs
+        type: number
+        default: 8
+      all:
+        description: Run every test
+        type: boolean
+        default: false
+      runs-on:
+        description: The runner of every job
+        type: string
+        default: ubuntu-latest
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    name: Plan
+    runs-on: ${{ inputs.runs-on }}
+    outputs:
+      chunks: ${{ steps.plan.outputs.chunks }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: plan
+        uses: siavava/dissect/actions/plan@v0
+        with:
+          options: ${{ inputs.options }}
+          target-time: ${{ inputs.target-time }}
+          max-jobs: ${{ inputs.max-jobs }}
+          all: ${{ inputs.all }}
+
+  run:
+    name: Part ${{ matrix.chunk }}
+    needs: plan
+    if: needs.plan.outputs.chunks != '[]'
+    runs-on: ${{ inputs.runs-on }}
+    strategy:
+      fail-fast: false
+      matrix:
+        chunk: ${{ fromJSON(needs.plan.outputs.chunks) }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: siavava/dissect/actions/run@v0
+        with:
+          chunk: ${{ matrix.chunk }}
+
+  # The name stays the same for any number of parts, so a branch rule can
+  # require this check.
+  merge:
+    name: Tests
+    needs: [plan, run]
+    if: ${{ !cancelled() }}
+    runs-on: ${{ inputs.runs-on }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: siavava/dissect/actions/merge@v0
+        with:
+          options: ${{ inputs.options }}
