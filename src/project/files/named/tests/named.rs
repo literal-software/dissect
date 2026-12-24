@@ -6,26 +6,27 @@ fn named() -> Named {
     ("app", "app", &["app", "core"]),
     ("core", "core", &["core"]),
     ("tools", "tools", &["tools"]),
-  ]);
+  ])
+  .with_program("app::api", "app/tests/api");
   let found = [
-    (Some("core"), "core/src/lib.rs", "\"prices.csv\""),
-    (Some("tools"), "tools/src/main.rs", "\"gate.toml\""),
-    (None, "other/lib.rs", "\"other.txt\""),
+    ("core", "core/src/lib.rs", "\"prices.csv\""),
+    ("tools", "tools/src/main.rs", "\"gate.toml\""),
+    ("", "other/lib.rs", "\"other.txt\""),
+    ("app", "app/tests/api/user.rs", "\"user.json\""),
   ]
-  .map(|(owner, source, text)| {
-    let paths = Paths::in_source(source, owner.unwrap_or_default(), text);
-    (owner.map(str::to_owned), paths)
+  .map(|(folder, source, text)| {
+    (
+      packages.owner(source),
+      Paths::in_source(source, folder, text),
+    )
   });
 
   Named::new(packages, found.into())
 }
 
-fn is_reached(path: &str, package: &str, ran: &[&str]) -> bool {
-  let named = named();
-  named
-    .by(path)
-    .iter()
-    .any(|it| it.is_reached_by(package, ran))
+fn is_reached(path: &str, program: &str, ran: &[&str]) -> bool {
+  let (named, test) = (named(), TestId::new(program, "first"));
+  named.by(path).iter().any(|it| it.is_reached_by(&test, ran))
 }
 
 #[test]
@@ -34,6 +35,17 @@ fn a_file_belongs_to_the_packages_that_use_the_naming_one() {
   assert!(is_reached("core/prices.csv", "app", &[]));
   assert!(!is_reached("core/prices.csv", "tools", &[]));
   assert!(!is_reached("app/gate.toml", "app", &[]));
+}
+
+#[test]
+fn a_file_that_one_test_program_names_belongs_to_it() {
+  assert!(is_reached("app/user.json", "app::api", &[]));
+  assert!(!is_reached("app/user.json", "app", &[]));
+  assert!(!is_reached("app/user.json", "app::other", &[]));
+
+  // The other program can contain a file from the folder.
+  let ran = ["app/tests/api/user.rs"];
+  assert!(is_reached("app/user.json", "app::other", &ran));
 }
 
 #[test]

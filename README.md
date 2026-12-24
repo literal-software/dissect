@@ -73,7 +73,8 @@ names the file. A string in the source can name:
 - a folder around it: `"data"`, or the start of `"data/{name}.csv"`
 
 Such a file counts for the tests that can reach the code: their package uses the
-package that names it, or they started its program.
+package that names it, or they started its program. When only one program in
+`tests/` names the file, it counts for the tests of that program.
 
 The snapshots of insta and the failed cases of proptest count for the tests of
 their package.

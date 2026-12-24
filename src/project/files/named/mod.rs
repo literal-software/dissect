@@ -14,15 +14,16 @@ use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
 
 use crate::project::Workspace;
-use packages::{Folder, Packages};
+use crate::record::TestId;
+use packages::{Owner, Packages};
 use paths::Paths;
 
-/// The paths that each package names.
+/// The paths that each package and each test program names.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub(crate) struct Named {
-  /// By the folder of the package. `None` holds the source files that belong
-  /// to no package of the workspace.
-  paths: BTreeMap<Option<Folder>, Paths>,
+  /// `None` holds the source files that belong to no package of the
+  /// workspace.
+  paths: BTreeMap<Option<Owner>, Paths>,
   packages: Packages,
 }
 
@@ -43,9 +44,9 @@ impl Named {
       .filter(|source| source.ends_with(".rs") && !source.starts_with(".."))
       .filter_map(|source| {
         let text = std::fs::read_to_string(workspace.root.join(source)).ok()?;
-        let owner = packages.owner(source);
-        let folder = owner.map_or("", String::as_str);
-        Some((owner.cloned(), Paths::in_source(source, folder, &text)))
+        let folder = packages.folder(source).map_or("", String::as_str);
+        let paths = Paths::in_source(source, folder, &text);
+        Some((packages.owner(source), paths))
       })
       .collect();
 
@@ -58,18 +59,18 @@ impl Named {
     is_kept_by_library(path) && self.packages.owns(package, path)
   }
 
-  /// The packages that name the file or a folder around it.
+  /// What names the file or a folder around it.
   pub fn by(&self, path: &str) -> Vec<Naming<'_>> {
     let naming = self.paths.iter().filter(|(_, paths)| paths.contains(path));
     naming
-      .map(|(folder, _)| Naming {
-        folder: folder.as_ref(),
+      .map(|(owner, _)| Naming {
+        owner: owner.as_ref(),
         packages: &self.packages,
       })
       .collect()
   }
 
-  fn new(packages: Packages, found: Vec<(Option<Folder>, Paths)>) -> Self {
+  fn new(packages: Packages, found: Vec<(Option<Owner>, Paths)>) -> Self {
     let mut paths: BTreeMap<_, Paths> = BTreeMap::new();
 
     for (owner, more) in found {
@@ -88,22 +89,24 @@ fn is_kept_by_library(path: &str) -> bool {
     || path.ends_with(".snap")
 }
 
-/// A package that names a file.
+/// The code that names a file.
 pub(crate) struct Naming<'a> {
-  folder: Option<&'a Folder>,
+  owner: Option<&'a Owner>,
   packages: &'a Packages,
 }
 
 impl Naming<'_> {
-  /// Whether the tests of a package can run the code of this one. `ran` tells
-  /// whether the test ran a source file: a test can start other programs.
-  pub fn is_reached_by(&self, package: &str, ran: &[&str]) -> bool {
-    let Some(folder) = self.folder else {
+  /// Whether a test can run this code. `ran` holds the source files that the
+  /// test ran: it can start other programs than its own.
+  pub fn is_reached_by(&self, test: &TestId, ran: &[&str]) -> bool {
+    let Some(owner) = self.owner else {
       return true;
     };
 
-    self.packages.uses(package, folder)
-      || ran.iter().any(|it| self.packages.owner(it) == Some(folder))
+    self.packages.contains(test, owner)
+      || ran
+        .iter()
+        .any(|it| self.packages.owner(it).as_ref() == Some(owner))
   }
 }
 

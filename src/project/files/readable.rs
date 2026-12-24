@@ -60,9 +60,8 @@ impl<'a> Readable<'a> {
       Interest::Nobody => false,
       Interest::Everybody => true,
       Interest::Naming(naming) => {
-        let package = test.package();
-        self.named.is_kept_for(package, path)
-          || naming.iter().any(|it| it.is_reached_by(package, ran))
+        self.named.is_kept_for(test.package(), path)
+          || naming.iter().any(|it| it.is_reached_by(test, ran))
       }
     }
   }
@@ -107,7 +106,7 @@ enum Interest<'a> {
   Nobody,
   /// All tests that can read the file by the rules.
   Everybody,
-  /// The tests that reach one of these packages.
+  /// The tests that reach one of these.
   Naming(Vec<Naming<'a>>),
 }
 
