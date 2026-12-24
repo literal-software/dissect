@@ -38,6 +38,9 @@ pub(crate) struct Settings {
   pub files: Vec<FileRule>,
   /// Groups of tests that must run on one machine.
   pub together: Vec<Patterns>,
+  /// Whether a crash report names the functions. The test programs are larger
+  /// then.
+  pub function_names: bool,
 }
 
 impl Default for Settings {
@@ -50,6 +53,7 @@ impl Default for Settings {
       watch: Patterns::default(),
       files: Vec::new(),
       together: Vec::new(),
+      function_names: false,
     }
   }
 }

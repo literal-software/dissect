@@ -40,6 +40,10 @@ pub(crate) struct BuildOptions {
   /// Fail when Cargo.lock is out of date
   #[arg(long)]
   pub locked: bool,
+
+  /// Keep the function names that a backtrace shows
+  #[arg(long, env = "CARGO_DISSECT_FUNCTION_NAMES")]
+  pub function_names: bool,
 }
 
 impl BuildOptions {
@@ -59,6 +63,7 @@ impl BuildOptions {
   pub(super) fn folder(&self) -> String {
     let build = Self {
       locked: false,
+      function_names: false,
       ..self.clone()
     };
 

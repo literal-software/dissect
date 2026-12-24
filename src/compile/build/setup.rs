@@ -6,7 +6,7 @@ use std::process::Command;
 
 use anyhow::{Context, Result, ensure};
 
-use crate::compile::wrapper::SUMMARY_FOLDER;
+use crate::compile::wrapper::{FUNCTION_NAMES, SUMMARY_FOLDER};
 use crate::project::{Dependencies, Environment, Workspace};
 
 /// Sets up a Cargo command so that it makes, or finds, the instrumented
@@ -20,6 +20,7 @@ pub(crate) fn instrument(
   workspace: &Workspace,
 ) -> Result<()> {
   let program = env::current_exe().context("cannot find this program")?;
+  let names = workspace.settings.function_names;
 
   command
     .current_dir(&workspace.root)
@@ -27,7 +28,8 @@ pub(crate) fn instrument(
     .env("RUSTC_WORKSPACE_WRAPPER", program)
     .env(SUMMARY_FOLDER, workspace.summary_folder())
     // Incremental compilation splits a crate into many units of IR.
-    .env("CARGO_INCREMENTAL", "0");
+    .env("CARGO_INCREMENTAL", "0")
+    .env(FUNCTION_NAMES, names.to_string());
 
   Ok(())
 }
@@ -49,10 +51,11 @@ pub(super) fn prepare(
   // Cargo also puts the path of the compiler wrapper into the names.
   let program = env::current_exe().context("cannot find this program")?;
   let wanted = format!(
-    "{} {} {}",
+    "{} {} {} {}",
     environment.digest(),
     dependencies.digest(),
-    program.display()
+    program.display(),
+    workspace.settings.function_names
   );
 
   if fs::read_to_string(&marker).is_ok_and(|found| found == wanted) {

@@ -32,3 +32,12 @@ fn a_locked_build_uses_the_same_folder() {
   };
   assert_eq!(locked.folder(), with_package("a").folder());
 }
+
+#[test]
+fn a_build_with_function_names_uses_the_same_record() {
+  let named = BuildOptions {
+    function_names: true,
+    ..Default::default()
+  };
+  assert_eq!(named.folder(), "default");
+}

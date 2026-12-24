@@ -60,14 +60,18 @@ impl Project {
 
   /// Runs `cargo dissect` with these arguments.
   pub fn dissect(&self, arguments: &[&str]) -> Output {
-    Command::new(env!("CARGO_BIN_EXE_cargo-dissect"))
+    self.command(arguments).output().unwrap()
+  }
+
+  fn command(&self, arguments: &[&str]) -> Command {
+    let mut command = Command::new(env!("CARGO_BIN_EXE_cargo-dissect"));
+    command
       .arg("dissect")
       .args(arguments)
       .current_dir(self.folder.path())
       .env_remove("CARGO_TARGET_DIR")
-      .env("CARGO_TERM_COLOR", "never")
-      .output()
-      .unwrap()
+      .env("CARGO_TERM_COLOR", "never");
+    command
   }
 
   /// Runs a command that must succeed, and gives what it prints.
@@ -77,6 +81,19 @@ impl Project {
     let errors = String::from_utf8_lossy(&output.stderr);
     assert!(output.status.success(), "{arguments:?}\n{text}\n{errors}");
     text
+  }
+
+  /// Runs tests that must fail, and gives the report with its backtraces.
+  pub fn crash(&self, arguments: &[&str]) -> String {
+    let output = self
+      .command(arguments)
+      .env("RUST_BACKTRACE", "1")
+      .output()
+      .unwrap();
+    assert!(!output.status.success(), "{arguments:?}");
+
+    let text = [output.stdout, output.stderr].concat();
+    String::from_utf8(text).unwrap()
   }
 
   /// The tests that a run would select, such as `cart total`.

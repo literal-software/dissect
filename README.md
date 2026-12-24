@@ -124,6 +124,25 @@ comment is removed, the changes since then count.
 
 The comment does not cover derived traits, constants and statics.
 
+## Crash reports
+
+The test programs do not contain the names of their functions, because the
+names are a large part of a program and make each build slower to save and to
+unpack. A panic still shows its message, file and line. In a backtrace, the
+functions are `<unknown>`.
+
+To see them, run the failed tests again:
+
+```sh
+RUST_BACKTRACE=1 cargo dissect run --function-names
+```
+
+This compiles the workspace again, but it selects no other tests. In CI, add
+`--function-names` to the `options` of the plan. To always keep the names, set
+`function-names = true` in `[workspace.metadata.dissect]`, or set
+`CARGO_DISSECT_FUNCTION_NAMES=true` on your computer. A debugger and a test that
+reads its own backtrace need the names too.
+
 ## Test runners
 
 [cargo-nextest](https://nexte.st) is the default. It runs each test in its own
