@@ -4,7 +4,7 @@ use std::collections::BTreeSet;
 
 use super::constants::{Constants, is_generated};
 use crate::fingerprint::ir::tokens::{Token, tokens};
-use crate::fingerprint::{Digest, Hasher, symbol};
+use crate::fingerprint::{Digest, symbol};
 
 /// How the names of the coverage counters start.
 const COUNTER: &str = "__profc_";
@@ -21,7 +21,8 @@ pub(super) struct Content {
 /// Hashes lines of IR and collects their references.
 #[derive(Default)]
 pub(super) struct ContentWriter {
-  hasher: Hasher,
+  /// The text to hash. One large block is much faster than many small ones.
+  text: Vec<u8>,
   references: BTreeSet<String>,
 }
 
@@ -30,18 +31,18 @@ impl ContentWriter {
   pub fn line(&mut self, line: &str, constants: &mut Constants) {
     for token in tokens(line) {
       match token {
-        Token::Text(text) => self.hasher.write(text),
+        Token::Text(text) => self.text.extend_from_slice(text),
         Token::Global(name) => self.reference(name, constants),
       }
     }
 
-    self.hasher.write("\n");
+    self.text.push(b'\n');
   }
 
   /// The hash and the references of all lines.
   pub fn finish(self) -> Content {
     Content {
-      digest: self.hasher.finish(),
+      digest: Digest::of(&self.text),
       references: self.references,
     }
   }
@@ -50,13 +51,20 @@ impl ContentWriter {
     let Some(content) = constants.anonymous(name) else {
       // The name of a counter ends with the mangled name of its function.
       let plain = name.strip_prefix(COUNTER).unwrap_or(name);
-      self.hasher.field(symbol::normalize(plain).as_bytes());
+      self.field(symbol::normalize(plain).as_bytes());
       self.named(name);
       return;
     };
 
-    self.hasher.field(content.digest);
+    self.field(content.digest);
     self.references.extend(content.references.iter().cloned());
+  }
+
+  /// Adds a field with its length, so adjacent fields cannot run together.
+  fn field(&mut self, bytes: impl AsRef<[u8]>) {
+    let bytes = bytes.as_ref();
+    self.text.extend((bytes.len() as u64).to_le_bytes());
+    self.text.extend_from_slice(bytes);
   }
 
   fn named(&mut self, name: &str) {

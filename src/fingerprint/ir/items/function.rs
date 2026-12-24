@@ -39,12 +39,20 @@ impl OpenFunction {
 
   /// Adds a line of the body.
   pub fn line(&mut self, line: &str, constants: &mut Constants) {
-    if is_debug_record(line) {
+    if line.trim_start().starts_with("#dbg_") {
       return;
     }
 
-    self.counted |= line.contains(&self.counter);
-    self.is_test_entry |= line.contains(TEST_ENTRY);
+    // Most lines name no global, so they need no search.
+    if line.as_bytes().contains(&b'@') {
+      if line.contains("@llvm.dbg.") {
+        return;
+      }
+
+      self.counted = self.counted || line.contains(&self.counter);
+      self.is_test_entry |= line.contains(TEST_ENTRY);
+    }
+
     self.content.line(line, constants);
   }
 
@@ -69,9 +77,4 @@ impl OpenFunction {
       source: None,
     })
   }
-}
-
-fn is_debug_record(line: &str) -> bool {
-  let line = line.trim_start();
-  line.starts_with("#dbg_") || line.contains("@llvm.dbg.")
 }

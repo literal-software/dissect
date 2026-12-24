@@ -110,7 +110,9 @@ fn variables() -> String {
   let mut found: Vec<_> = env::vars()
     .filter(|(name, _)| {
       let profile = name.starts_with("CARGO_PROFILE_");
-      let build = name.starts_with("CARGO_BUILD_");
+      // The number of jobs changes the speed, not the result.
+      let build =
+        name.starts_with("CARGO_BUILD_") && name != "CARGO_BUILD_JOBS";
       profile || build || BUILD_VARIABLES.contains(&name.as_str())
     })
     .map(|(name, value)| format!("{name}={value}"))
