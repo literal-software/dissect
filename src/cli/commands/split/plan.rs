@@ -8,6 +8,7 @@ use anyhow::{Context, Result, ensure};
 
 use crate::cli::arguments::PlanOptions;
 use crate::cli::state::{Analysis, Project};
+use crate::compile::{prune, restore_times};
 use crate::execute::archive;
 use crate::plan::{Bundle, Chunk, Limits, Plan, split};
 use crate::project::{Runner, mark_generated};
@@ -28,6 +29,10 @@ pub(in crate::cli) fn plan(options: &PlanOptions) -> Result<ExitCode> {
     return write_settled(project.record.len(), options);
   }
 
+  if options.new_checkout {
+    restore_times(&project.workspace)?;
+  }
+
   let analysis = project.analyze()?;
 
   let selection = if options.all {
@@ -46,6 +51,11 @@ pub(in crate::cli) fn plan(options: &PlanOptions) -> Result<ExitCode> {
     let execution = analysis.project.execution(&[]);
     let file = Bundle::archive(&options.out);
     archive(execution, &file, &selection.selected())?;
+  }
+
+  // The folder of the build goes to the next run.
+  if options.new_checkout {
+    prune(&analysis.project.workspace, &analysis.build.crates)?;
   }
 
   println!(

@@ -150,6 +150,11 @@ impl Workspace {
     self.summary_folder().join("environment")
   }
 
+  /// The file with the content that the last build saw.
+  pub fn contents_file(&self) -> PathBuf {
+    self.folder.join("contents")
+  }
+
   /// The file with the record of each test.
   pub fn record_file(&self) -> PathBuf {
     self.folder.join("record")

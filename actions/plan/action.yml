@@ -20,7 +20,10 @@ inputs:
     description: Set to `true` to run every test
     default: "false"
   cache:
-    description: Set to `false` to keep no compiled dependencies in the cache
+    description: >-
+      Whether the compiled crates come from the cache and go to it. In a job
+      with several plans, the first one has `restore` and the last one `save`.
+      `false` does neither
     default: "true"
   run-here:
     description: >-
@@ -80,26 +83,37 @@ runs:
         CARGO_TARGET_DIR: ${{ runner.temp }}/dissect-build
       run: cargo install --locked --path "$SOURCE" --root "$ROOT"
 
-    - if: inputs.cache == 'true'
-      id: compiler
+    # Every job of a workflow has a cache of its own. The build folder is only
+    # good for the same compiler.
+    - if: inputs.cache != 'false'
+      id: build
       shell: bash
       working-directory: ${{ inputs.working-directory }}
-      run: >-
-        echo "digest=$(rustc -vV | git hash-object --stdin)"
-        >> "$GITHUB_OUTPUT"
+      env:
+        PLACE: ${{ runner.os }}-${{ github.workflow }}-${{ github.job }}
+      run: |
+        compiler=$(rustc -vV | git hash-object --stdin)
+        echo "key=dissect-build-$PLACE-$compiler" >> "$GITHUB_OUTPUT"
 
-    - if: inputs.cache == 'true'
-      uses: actions/cache@v6
+    # The newest build of the main branch, also when a dependency changed
+    # since. Cargo compiles only the crates that are different.
+    - if: inputs.cache == 'true' || inputs.cache == 'restore'
+      id: restored
+      uses: actions/cache/restore@v6
       with:
         path: |
           ~/.cargo/registry/cache
           ~/.cargo/registry/index
           ~/.cargo/git/db
           ${{ inputs.working-directory }}/target/dissect
-        key: >-
-          dissect-build-${{ runner.os }}-${{ inputs.name }}-${{
-          steps.compiler.outputs.digest }}-${{ hashFiles(format(
-          '{0}/Cargo.lock', inputs.working-directory)) }}
+        key: ${{ steps.build.outputs.key }}-${{ github.run_id }}
+        restore-keys: ${{ steps.build.outputs.key }}-
+
+    # A build after this step writes files that are newer than this one.
+    - if: inputs.cache == 'true' || inputs.cache == 'restore'
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      run: mkdir -p target/dissect && touch target/dissect/restored
 
     # One job can make several plans. The record of another name must not
     # stay when this name has none.
@@ -135,7 +149,7 @@ runs:
         PROGRAM: ${{ runner.temp }}/dissect/bin/cargo-dissect
       run: |
         # shellcheck disable=SC2086 # The options are several words.
-        "$PROGRAM" dissect plan $OPTIONS $ALL \
+        "$PROGRAM" dissect plan $OPTIONS $ALL --new-checkout \
           --target-time "$TARGET_TIME" --max-jobs "$MAX_JOBS" \
           --record-file dissect-record --summary "$GITHUB_STEP_SUMMARY"
 
@@ -163,6 +177,30 @@ runs:
         path: ${{ inputs.working-directory }}/dissect-plan
         compression-level: 0
         overwrite: true
+
+    # A pull request reads the cache of the main branch, so only that branch
+    # saves its build, and only when it compiled something.
+    - if: >-
+        (inputs.cache == 'true' || inputs.cache == 'save')
+        && github.ref_name == github.event.repository.default_branch
+      id: built
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      run: |
+        new=$(find target/dissect -name contents -newer target/dissect/restored)
+        echo "new=${new:+true}" >> "$GITHUB_OUTPUT"
+
+    - if: steps.built.outputs.new == 'true'
+      uses: actions/cache/save@v6
+      with:
+        path: |
+          ~/.cargo/registry/cache
+          ~/.cargo/registry/index
+          ~/.cargo/git/db
+          ${{ inputs.working-directory }}/target/dissect
+        key: >-
+          ${{ steps.build.outputs.key }}-${{ github.run_id }}-${{
+          github.run_attempt }}
 
     - if: steps.plan.outputs.here == 'true' && steps.plan.outputs.selected != '0'
       shell: bash

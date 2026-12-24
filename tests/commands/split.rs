@@ -2,6 +2,7 @@
 
 use std::collections::BTreeSet;
 use std::fs;
+use std::path::Path;
 use std::process::Command;
 
 use crate::support::{Project, names};
@@ -105,4 +106,87 @@ fn a_plan_without_affected_tests_has_no_parts() {
   let text = project.succeed(&PLAN);
   assert!(text.starts_with("No change affects a test."), "{text}");
   project.succeed(&["merge"]);
+}
+
+/// The names of the crates that this command compiles.
+fn compiled(project: &Project, arguments: &[&str]) -> BTreeSet<String> {
+  let output = project.dissect(arguments);
+  let errors = String::from_utf8(output.stderr).unwrap();
+  assert!(output.status.success(), "{errors}");
+
+  let lines = errors.lines().map(str::trim);
+  lines
+    .filter_map(|line| line.strip_prefix("Compiling "))
+    .map(|line| line.split_whitespace().next().unwrap().to_owned())
+    .collect()
+}
+
+#[test]
+fn a_new_checkout_compiles_only_the_crates_that_changed() {
+  let project = Project::recorded();
+  let plan = ["plan", "--all", "--new-checkout"];
+
+  // A checkout gives every file a new time.
+  project.touch();
+  assert_eq!(compiled(&project, &plan), names(&[]));
+
+  project.edit("shop/src/shipping.rs", "9 + weight", "8 + weight");
+  project.touch();
+  assert_eq!(compiled(&project, &plan), names(&["shop"]));
+
+  // Cargo gives the workspace crates other names when a dependency changes.
+  project.edit("units/src/lib.rs", "(weight", "( weight");
+  project.touch();
+  let every = names(&["labels", "shop", "units"]);
+  assert_eq!(compiled(&project, &plan), every);
+}
+
+#[test]
+fn a_failed_build_leaves_nothing_to_reuse() {
+  let project = Project::recorded();
+  let plan = ["plan", "--all", "--new-checkout"];
+
+  // The program compiles and the test does not.
+  project.edit("shop/src/shipping.rs", "9 + weight", "8 + weight");
+  project.edit("shop/tests/shipping.rs", "quote(&Courier, 1)", "missing");
+  assert!(!project.dissect(&plan).status.success());
+
+  project.edit("shop/src/shipping.rs", "8 + weight", "9 + weight");
+  project.edit("shop/tests/shipping.rs", "missing", "quote(&Courier, 1)");
+  project.touch();
+  project.succeed(&plan);
+  assert!(run_part(&project, 1));
+}
+
+/// How many builds of the dependency `units` a folder holds.
+fn builds_of_units(folder: &Path) -> usize {
+  let entries = fs::read_dir(folder).unwrap().map(|it| it.unwrap().path());
+
+  entries
+    .map(|path| {
+      let name = path.file_name().unwrap().to_string_lossy();
+      let is_library = name.starts_with("libunits") && name.ends_with(".rlib");
+
+      if path.is_dir() {
+        builds_of_units(&path)
+      } else {
+        usize::from(is_library)
+      }
+    })
+    .sum()
+}
+
+#[test]
+fn a_plan_deletes_the_dependencies_of_older_builds() {
+  let project = Project::recorded();
+  let target = project.path("target/dissect");
+  assert_eq!(builds_of_units(&target), 1);
+
+  project.edit("units/Cargo.toml", "0.1.0", "0.2.0");
+  project.succeed(&["run"]);
+  assert_eq!(builds_of_units(&target), 2);
+
+  project.succeed(&["plan", "--all", "--new-checkout"]);
+  assert_eq!(builds_of_units(&target), 1);
+  assert!(run_part(&project, 1));
 }

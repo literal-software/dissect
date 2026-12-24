@@ -136,6 +136,19 @@ the job of `merge` when `plan` did all the work:
 A project with several sets of options gives each of them a `name`, and uses
 the same name in all three actions.
 
+## What a plan compiles
+
+`plan` starts from the build folder of the newest run on `main`. It compiles
+the crates whose files changed since then, and the crates that use them. An
+update of a dependency compiles only this dependency and its users. Crates that
+the build no longer uses are deleted, so the folder does not grow.
+
+Only runs on `main` save the folder, and only after a build. GitHub keeps 10 GB
+of caches for a repository and deletes the oldest ones first.
+
+In a job with several plans, the first one gets `cache: restore` and the last
+one `cache: save`. A plan between them gets `cache: "false"`.
+
 ## Where the record comes from
 
 GitHub lets a pull request read the caches of its base branch. A new branch
