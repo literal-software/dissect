@@ -1,13 +1,12 @@
 //! The packages of the workspace, what each of them uses, and which code
 //! belongs to one test program only.
 
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use anyhow::{Context, Result};
-use cargo_metadata::Package as Member;
 use serde::{Deserialize, Serialize};
 
-use crate::project::{Workspace, relative};
+use crate::project::{Workspace, add_declared, relative};
 use crate::record::TestId;
 
 /// The folder of a package, relative to the workspace.
@@ -28,8 +27,7 @@ pub(super) enum Owner {
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub(super) struct Packages {
   by_name: BTreeMap<String, Package>,
-  /// The folder or the only file of each program in `tests/`, by the name of
-  /// the program.
+  /// The program in `tests/` that a source file belongs to, by the file.
   programs: BTreeMap<String, String>,
 }
 
@@ -58,7 +56,10 @@ impl Packages {
       .map(|(id, it)| (id, relative(&workspace.root, it.as_std_path())))
       .collect();
 
-    let mut packages = Self::default();
+    let mut packages = Self {
+      by_name: BTreeMap::new(),
+      programs: files_of_programs(workspace),
+    };
 
     for member in workspace.members() {
       let mut reached = BTreeSet::from([&member.id]);
@@ -78,7 +79,6 @@ impl Packages {
           .collect(),
       };
       packages.by_name.insert(member.name.to_string(), package);
-      packages.programs.extend(programs(workspace, member));
     }
 
     Ok(packages)
@@ -87,13 +87,10 @@ impl Packages {
   /// What a source file belongs to. `None` means that it belongs to no
   /// package of the workspace.
   pub fn owner(&self, source: &str) -> Option<Owner> {
-    let mut programs = self.programs.iter();
-    let program = programs.find(|(_, place)| is_in(source, place));
-
-    program.map_or_else(
-      || self.folder(source).cloned().map(Owner::Package),
-      |(name, _)| Some(Owner::Program(name.clone())),
-    )
+    match self.programs.get(source) {
+      Some(program) => Some(Owner::Program(program.clone())),
+      None => self.folder(source).cloned().map(Owner::Package),
+    }
   }
 
   /// The folder of the package that a file is in.
@@ -121,25 +118,38 @@ impl Packages {
   }
 }
 
-/// The programs in `tests/` with the place of their code.
-fn programs(workspace: &Workspace, package: &Member) -> Vec<(String, String)> {
-  let targets = package.targets.iter().filter(|it| it.is_test());
+/// The source files that belong to one program in `tests/`, with the name of
+/// the program. A file that another target declares too is not one of them.
+fn files_of_programs(workspace: &Workspace) -> BTreeMap<String, String> {
+  let mut owners: BTreeMap<String, Option<String>> = BTreeMap::new();
 
-  targets
-    .map(|target| {
-      let source = relative(&workspace.root, target.src_path.as_std_path());
-      let folder = source.strip_suffix("/main.rs").map(str::to_owned);
+  for package in workspace.members() {
+    for target in &package.targets {
+      let root = relative(&workspace.root, target.src_path.as_std_path());
+      let mut files = HashSet::from([root]);
+      add_declared(&mut files, &workspace.root);
+
       let name = format!("{}::{}", package.name, target.name);
-      (name, folder.unwrap_or(source))
-    })
-    .collect()
+      let program = target.is_test().then_some(name);
+
+      for file in files {
+        let owner = owners.entry(file).or_insert_with(|| program.clone());
+
+        if *owner != program {
+          *owner = None;
+        }
+      }
+    }
+  }
+
+  let owners = owners.into_iter();
+  owners.filter_map(|(file, it)| Some((file, it?))).collect()
 }
 
-/// Whether the path is the place or a file in it.
-fn is_in(path: &str, place: &str) -> bool {
-  let rest = path.strip_prefix(place);
-  let is_there = |it: &str| it.is_empty() || it.starts_with('/');
-  place.is_empty() || rest.is_some_and(is_there)
+/// Whether the path is in the folder.
+fn is_in(path: &str, folder: &str) -> bool {
+  let rest = path.strip_prefix(folder);
+  folder.is_empty() || rest.is_some_and(|it| it.starts_with('/'))
 }
 
 #[cfg(test)]
@@ -160,9 +170,9 @@ impl Packages {
     }
   }
 
-  /// Adds a program in `tests/`.
-  pub fn with_program(mut self, name: &str, place: &str) -> Self {
-    self.programs.insert(name.to_owned(), place.to_owned());
+  /// Adds a file of a program in `tests/`.
+  pub fn with_program(mut self, name: &str, file: &str) -> Self {
+    self.programs.insert(file.to_owned(), name.to_owned());
     self
   }
 }

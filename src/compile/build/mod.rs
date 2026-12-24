@@ -1,7 +1,6 @@
 //! Builds the tests and joins the summaries of all crates.
 
 mod cargo;
-mod modules;
 mod native;
 mod program;
 mod prune;
@@ -19,9 +18,10 @@ pub(crate) use setup::instrument;
 
 use super::summaries;
 use crate::fingerprint::Index;
-use crate::project::{BuildOptions, Dependencies, Environment, Workspace};
+use crate::project::{
+  BuildOptions, Dependencies, Environment, Workspace, add_declared,
+};
 use cargo::compile;
-use modules::add_left_out;
 use reuse::remember;
 use setup::prepare;
 
@@ -61,7 +61,7 @@ pub(crate) fn build(
     .flat_map(|it| it.sources.drain(..))
     .chain(workspace.targets())
     .collect();
-  add_left_out(&mut sources, &workspace.root);
+  add_declared(&mut sources, &workspace.root);
   summaries.push(output.native_code);
 
   Ok(Build {

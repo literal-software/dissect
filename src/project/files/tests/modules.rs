@@ -18,7 +18,7 @@ fn project(files: &[(&str, &str)]) -> TempDir {
 
 fn found(folder: &TempDir, compiled: &[&str]) -> Vec<String> {
   let mut sources = compiled.iter().map(ToString::to_string).collect();
-  add_left_out(&mut sources, folder.path());
+  add_declared(&mut sources, folder.path());
 
   let mut added: Vec<_> = sources.into_iter().collect();
   added.retain(|it| !compiled.contains(&it.as_str()));

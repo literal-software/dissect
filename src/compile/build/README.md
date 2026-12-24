@@ -5,7 +5,6 @@ Starts Cargo and collects the result.
 - [`mod.rs`](mod.rs): builds the tests and joins the summaries
 - [`setup.rs`](setup.rs): the variables of the build, and when to clean it
 - [`cargo.rs`](cargo.rs): runs Cargo and reads its messages
-- [`modules.rs`](modules.rs): finds the modules that the build leaves out
 - [`program.rs`](program.rs): the test programs
 - [`reuse.rs`](reuse.rs): lets Cargo reuse its crates after a new checkout
 - [`prune.rs`](prune.rs): deletes dependencies that the build no longer uses
