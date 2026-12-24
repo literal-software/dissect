@@ -1,0 +1,153 @@
+//! Changes one thing in a project and compares the selected tests with the
+//! tests that use it.
+
+use crate::support::{Project, names};
+
+const CART: &str = "shop/src/cart.rs";
+const RECEIPT: &str = "shop/src/receipt.rs";
+const SHIPPING: &str = "shop/src/shipping.rs";
+
+/// Records the project, makes one edit and checks the selection.
+#[track_caller]
+fn check(file: &str, before: &str, after: &str, expected: &[&str]) {
+  let project = Project::recorded();
+  project.edit(file, before, after);
+  assert_eq!(project.selected(), names(expected));
+}
+
+#[test]
+fn a_comment_selects_nothing() {
+  check(
+    CART,
+    "/// The highest",
+    "// One line.\n\n/// The highest",
+    &[],
+  );
+}
+
+#[test]
+fn a_function_selects_its_tests() {
+  check(
+    CART,
+    "price).sum()",
+    "price).sum::<u32>() + 1",
+    &["cart total"],
+  );
+}
+
+#[test]
+fn a_constant_selects_the_tests_of_its_users() {
+  let users = ["cart total", "cart limit"];
+  check(CART, "LIMIT: usize = 3", "LIMIT: usize = 2", &users);
+}
+
+#[test]
+fn a_static_selects_the_tests_of_its_users() {
+  check(CART, "[0, 0, 5, 10]", "[1, 0, 5, 10]", &["cart discount"]);
+}
+
+#[test]
+fn a_lazy_static_selects_the_tests_of_its_users() {
+  check(CART, "\"Hello\"", "\"Hi\"", &["cart greets"]);
+}
+
+#[test]
+fn a_generic_function_selects_the_tests_that_use_it() {
+  check(
+    CART,
+    "*value > found",
+    "*value >= found",
+    &["cart largest_number"],
+  );
+}
+
+#[test]
+fn a_method_behind_a_trait_object_selects_its_tests() {
+  check(SHIPPING, "9 + weight", "8 + weight", &["shipping courier"]);
+}
+
+#[test]
+fn a_default_method_selects_the_tests_of_each_type() {
+  let users = ["shipping post_days", "shipping courier_days"];
+  check(SHIPPING, "    3\n", "    4\n", &users);
+}
+
+#[test]
+fn a_method_that_replaces_a_default_selects_the_tests_of_its_type() {
+  // The other test calls through the method table, which changed too.
+  let users = ["shipping courier", "shipping courier_days"];
+  let method = "9 + weight\n  }\n\n  fn days(&self) -> u32 {\n    1";
+  check(SHIPPING, "9 + weight", method, &users);
+}
+
+#[test]
+fn a_macro_selects_the_tests_of_its_users() {
+  let users = ["receipt row", "receipt row_in_a_thread"];
+  check(RECEIPT, "\"{}: {}\"", "\"{} = {}\"", &users);
+}
+
+#[test]
+fn a_procedural_macro_selects_the_tests_of_its_users() {
+  let users = ["receipt heading", "receipt heading_in_a_process"];
+  check("labels/src/lib.rs", "RECEIPT", "BILL", &users);
+}
+
+#[test]
+fn a_destructor_selects_the_tests_that_drop_the_value() {
+  check(
+    RECEIPT,
+    "CLOSED.get() + 1",
+    "CLOSED.get() + 2",
+    &["receipt closes"],
+  );
+}
+
+#[test]
+fn an_included_file_selects_the_tests_of_its_users() {
+  check(
+    "shop/src/footer.txt",
+    "Thank you",
+    "Bye",
+    &["receipt footer"],
+  );
+}
+
+#[test]
+fn generated_code_selects_the_tests_of_its_users() {
+  check("shop/build.rs", "EUR", "USD", &["receipt currency"]);
+}
+
+#[test]
+fn a_data_file_selects_the_tests_of_its_rule() {
+  check("shop/data/prices.txt", "tea 3", "tea 4", &["files prices"]);
+}
+
+#[test]
+fn a_field_in_derived_code_selects_the_tests_that_print_it() {
+  let project = Project::recorded();
+  project.edit(CART, "label: String", "name: String");
+  project.edit(RECEIPT, "item.label", "item.name");
+  project.edit("shop/tests/cart.rs", "label:", "name:");
+  project.edit("shop/tests/receipt.rs", "label:", "name:");
+
+  let selected = project.selected();
+  assert!(selected.contains("receipt describe"), "{selected:?}");
+}
+
+#[test]
+fn a_manifest_selects_everything() {
+  let project = Project::recorded();
+  project.edit("shop/Cargo.toml", "0.1.0", "0.1.1");
+  assert_eq!(project.selected().len(), 18);
+}
+
+#[test]
+fn a_new_test_is_selected() {
+  let test = "#[test]\nfn new() {}\n\n#[test]\nfn total()";
+  check(
+    "shop/tests/cart.rs",
+    "#[test]\nfn total()",
+    test,
+    &["cart new"],
+  );
+}

@@ -1,0 +1,134 @@
+//! A copy of the sample project that a test can change.
+
+use std::collections::BTreeSet;
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Output};
+
+use serde_json::Value;
+use tempfile::TempDir;
+
+/// A project in a temporary folder.
+pub struct Project {
+  folder: TempDir,
+}
+
+impl Project {
+  /// Copies the sample with one example of each kind of code.
+  pub fn new() -> Self {
+    Self::copy_of("tests/fixtures/shop")
+  }
+
+  /// Copies the demo application.
+  pub fn demo() -> Self {
+    Self::copy_of("demo")
+  }
+
+  fn copy_of(source: &str) -> Self {
+    let folder = tempfile::tempdir().unwrap();
+    let source = Path::new(env!("CARGO_MANIFEST_DIR")).join(source);
+    copy(&source, folder.path());
+    Self { folder }
+  }
+
+  /// Copies the project and records every test.
+  pub fn recorded() -> Self {
+    let project = Self::new();
+    project.succeed(&["run"]);
+    project
+  }
+
+  /// The path of a file in the project.
+  pub fn path(&self, file: &str) -> PathBuf {
+    self.folder.path().join(file)
+  }
+
+  /// Replaces a text that must be in the file.
+  pub fn edit(&self, file: &str, before: &str, after: &str) {
+    let path = self.path(file);
+    let text = fs::read_to_string(&path).unwrap();
+    assert!(text.contains(before), "`{before}` is not in {file}");
+    fs::write(path, text.replace(before, after)).unwrap();
+  }
+
+  /// Runs `cargo dissect` with these arguments.
+  pub fn dissect(&self, arguments: &[&str]) -> Output {
+    Command::new(env!("CARGO_BIN_EXE_cargo-dissect"))
+      .arg("dissect")
+      .args(arguments)
+      .current_dir(self.folder.path())
+      .env_remove("CARGO_TARGET_DIR")
+      .output()
+      .unwrap()
+  }
+
+  /// Runs a command that must succeed, and gives what it prints.
+  pub fn succeed(&self, arguments: &[&str]) -> String {
+    let output = self.dissect(arguments);
+    let text = String::from_utf8(output.stdout).unwrap();
+    let errors = String::from_utf8_lossy(&output.stderr);
+    assert!(output.status.success(), "{arguments:?}\n{text}\n{errors}");
+    text
+  }
+
+  /// The tests that a run would select, such as `cart total`.
+  pub fn selected(&self) -> BTreeSet<String> {
+    self.selected_by(&[])
+  }
+
+  /// Runs every test and gives those that fail. The normal record keeps its
+  /// content.
+  pub fn failing(&self) -> BTreeSet<String> {
+    let file = "target/full-record";
+    let _ = fs::remove_file(self.path(file));
+    let options = ["--record-file", file];
+
+    let run = [&["record"], &options[..], &["--", "--no-fail-fast"]].concat();
+    let passed = self.dissect(&run).status.success();
+
+    let failing = self.selected_by(&options);
+    assert_eq!(passed, failing.is_empty());
+    failing
+  }
+
+  fn selected_by(&self, options: &[&str]) -> BTreeSet<String> {
+    let text = self.succeed(&[&["status", "--json"], options].concat());
+    let status: Value = serde_json::from_str(&text).unwrap();
+    let tests = status["tests"].as_array().unwrap();
+
+    tests
+      .iter()
+      .filter(|test| test["selected"] == true)
+      .map(|test| {
+        let program = test["program"].as_str().unwrap();
+        let program = program.trim_start_matches("shop::");
+        format!("{program} {}", test["name"].as_str().unwrap())
+      })
+      .collect()
+  }
+}
+
+/// The names as a set, to compare them with a selection.
+pub fn names(names: &[&str]) -> BTreeSet<String> {
+  names.iter().map(|name| (*name).to_owned()).collect()
+}
+
+fn copy(from: &Path, to: &Path) {
+  fs::create_dir_all(to).unwrap();
+
+  for entry in fs::read_dir(from).unwrap() {
+    let entry = entry.unwrap();
+
+    if entry.file_name() == "target" {
+      continue;
+    }
+
+    let target = to.join(entry.file_name());
+
+    if entry.file_type().unwrap().is_dir() {
+      copy(&entry.path(), &target);
+    } else {
+      fs::copy(entry.path(), target).unwrap();
+    }
+  }
+}

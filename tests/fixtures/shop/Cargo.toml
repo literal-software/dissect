@@ -1,0 +1,7 @@
+[workspace]
+members = ["labels", "shop"]
+resolver = "3"
+
+[[workspace.metadata.dissect.files]]
+paths = ["shop/data/**"]
+tests = ["shop::files *"]
