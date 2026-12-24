@@ -3,3 +3,5 @@
 pub mod cart;
 pub mod receipt;
 pub mod shipping;
+#[cfg(windows)]
+mod windows;
