@@ -1,0 +1,68 @@
+# Runs the affected tests of the demo with the three actions.
+name: Demo
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      all:
+        description: Run every test
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+
+jobs:
+  plan:
+    name: Plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      chunks: ${{ steps.plan.outputs.chunks }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: plan
+        uses: ./actions/plan
+        with:
+          working-directory: demo
+          options: --workspace --locked
+          # The tests are fast. A short time shows how a run is split.
+          target-time: 1s
+          max-jobs: 3
+          all: ${{ inputs.all || false }}
+
+  run:
+    name: Part ${{ matrix.chunk }}
+    needs: plan
+    if: needs.plan.outputs.chunks != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        chunk: ${{ fromJSON(needs.plan.outputs.chunks) }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./actions/run
+        with:
+          working-directory: demo
+          chunk: ${{ matrix.chunk }}
+
+  merge:
+    name: Demo tests
+    needs: [plan, run]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./actions/merge
+        with:
+          working-directory: demo
+          options: --workspace --locked
