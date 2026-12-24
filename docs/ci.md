@@ -30,12 +30,13 @@ The nightly run selects every test, as a check on the records.
 The run shows these checks:
 
 - **`tests / Plan`**: compiles the tests and selects those that the change
-  affects.
-- **`tests / Run (1)`**: one check for each job. When no test is affected,
-  it is skipped.
+  affects. When they fit into one part, it also runs them and saves the
+  results, and the other checks are skipped.
+- **`tests / Run (1)`**: one check for each part.
 - **`tests / Save`**: saves the results for the next run, and fails when a test
-  failed or did not run. Its name is the same for any number of jobs, so a
-  branch rule can require it.
+  failed or did not run. Its name is the same for any number of parts, so a
+  branch rule can require it. It is skipped only when every test passed in
+  `Plan`.
 
 | Input | Meaning | Default |
 | --- | --- | --- |
@@ -106,6 +107,31 @@ jobs:
 
 Only `plan` uses the dependencies of the project. The jobs of `run` and `merge`
 need no key for a private dependency.
+
+### Small changes in one job
+
+The tests of a small change take less time than the start of another machine.
+With `run-here: true`, `plan` runs them itself when they fit into one part. The
+job of `plan` then needs the same services and keys as the job of `run`. Skip
+the job of `merge` when `plan` did all the work:
+
+```yaml
+  plan:
+    outputs:
+      chunks: ${{ steps.plan.outputs.chunks }}
+      finished: ${{ steps.plan.outputs.finished }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: plan
+        uses: literal-software/dissect/actions/plan@v0
+        with:
+          run-here: true
+
+  tests:
+    if: ${{ !cancelled() && needs.plan.outputs.finished != 'true' }}
+```
+
+### Several sets of options
 
 A project with several sets of options gives each of them a `name`, and uses
 the same name in all three actions.

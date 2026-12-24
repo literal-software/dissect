@@ -11,6 +11,10 @@ on:
         description: Run every test
         type: boolean
         default: false
+      max-jobs:
+        description: The highest number of jobs
+        type: number
+        default: 3
 
 permissions:
   contents: read
@@ -28,6 +32,7 @@ jobs:
     timeout-minutes: 10
     outputs:
       chunks: ${{ steps.plan.outputs.chunks }}
+      finished: ${{ steps.plan.outputs.finished }}
     steps:
       - uses: actions/checkout@v7
       - id: plan
@@ -37,8 +42,9 @@ jobs:
           options: --workspace --locked
           # The tests are fast. A short time shows how a run is split.
           target-time: 1s
-          max-jobs: 3
+          max-jobs: ${{ inputs.max-jobs || 3 }}
           all: ${{ inputs.all || false }}
+          run-here: true
 
   run:
     name: Run
@@ -60,7 +66,7 @@ jobs:
   merge:
     name: Save
     needs: [plan, run]
-    if: ${{ !cancelled() }}
+    if: ${{ !cancelled() && needs.plan.outputs.finished != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
