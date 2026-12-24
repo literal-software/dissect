@@ -1,0 +1,62 @@
+name: Release
+
+# A tag such as v0.1.0 makes a release with a program for each platform. The
+# plan action downloads it. The name of each file has the digest of the
+# source.
+
+on:
+  push:
+    tags: ["v[0-9]+.[0-9]+.[0-9]+"]
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+  GH_TOKEN: ${{ github.token }}
+
+jobs:
+  create:
+    name: Create
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - uses: actions/checkout@v7
+      - name: The tag must be the version in Cargo.toml
+        run: grep -qx "version = \"${GITHUB_REF_NAME#v}\"" Cargo.toml
+      - run: gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes
+
+  build:
+    name: Build for ${{ matrix.target }}
+    needs: create
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: x86_64-unknown-linux-musl
+            runner: ubuntu-latest
+          - target: aarch64-unknown-linux-musl
+            runner: ubuntu-24.04-arm
+          - target: aarch64-apple-darwin
+            runner: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup toolchain install stable --target ${{ matrix.target }}
+
+      # A program that is linked against musl runs on each Linux.
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install --yes musl-tools
+      - run: cargo +stable build --release --locked --target "$TARGET"
+        env:
+          TARGET: ${{ matrix.target }}
+
+      - name: Upload the program
+        env:
+          FOLDER: target/${{ matrix.target }}/release
+        run: |
+          digest=$(actions/plan/digest.sh)
+          file=cargo-dissect-$digest-$(uname -s)-$(uname -m).tar.gz
+          tar -czf "$file" -C "$FOLDER" cargo-dissect
+          gh release upload "$GITHUB_REF_NAME" "$file"
