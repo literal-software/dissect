@@ -1,4 +1,4 @@
-//! Finds the modules that this build leaves out.
+//! Finds the files that the source code declares with `mod`.
 //!
 //! rustc names only the files that it compiled. A module behind `cfg` is
 //! source code too: a compiled file declares it, and no test reads it.
@@ -6,11 +6,11 @@
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
-use crate::project::relative;
+use super::relative;
 
-/// Adds the modules that the sources declare and rustc did not compile. The
-/// paths are relative to the root.
-pub(super) fn add_left_out(sources: &mut HashSet<String>, root: &Path) {
+/// Adds the modules that the sources declare, and those that these declare.
+/// The paths are relative to the root.
+pub(crate) fn add_declared(sources: &mut HashSet<String>, root: &Path) {
   let mut todo: Vec<_> = sources.iter().cloned().collect();
 
   // A module that is left out can declare more of them.

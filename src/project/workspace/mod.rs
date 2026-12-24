@@ -160,3 +160,13 @@ impl Workspace {
     self.folder.join("record")
   }
 }
+
+#[cfg(test)]
+impl Workspace {
+  /// The workspace in a folder.
+  pub fn of(folder: &Path) -> Self {
+    let mut command = MetadataCommand::new();
+    command.current_dir(folder);
+    Self::read(&command, &BuildOptions::default()).unwrap()
+  }
+}

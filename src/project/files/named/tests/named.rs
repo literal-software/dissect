@@ -7,7 +7,7 @@ fn named() -> Named {
     ("core", "core", &["core"]),
     ("tools", "tools", &["tools"]),
   ])
-  .with_program("app::api", "app/tests/api");
+  .with_program("app::api", "app/tests/api/user.rs");
   let found = [
     ("core", "core/src/lib.rs", "\"prices.csv\""),
     ("tools", "tools/src/main.rs", "\"gate.toml\""),

@@ -19,16 +19,50 @@ fn a_source_file_can_be_outside_the_packages() {
   assert_eq!(packages.owner("other/lib.rs"), None);
 }
 
+/// The owner of a file in a package with the program `api`.
+fn owner_in_api(file: &str, more: &[(&str, &str)]) -> Option<Owner> {
+  let folder = tempfile::tempdir().unwrap();
+  let sources = [
+    (
+      "Cargo.toml",
+      "[package]\nname = \"app\"\nedition = \"2024\"\n",
+    ),
+    ("src/lib.rs", ""),
+    (
+      "tests/api.rs",
+      "mod common;\n#[path = \"api/user.rs\"]\nmod user;\n",
+    ),
+    ("tests/api/user.rs", ""),
+    ("tests/common/mod.rs", ""),
+  ];
+
+  for (path, text) in sources.iter().chain(more) {
+    let path = folder.path().join(path);
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    std::fs::write(path, text).unwrap();
+  }
+
+  Packages::read(&Workspace::of(folder.path()))
+    .unwrap()
+    .owner(file)
+}
+
 #[test]
-fn a_program_owns_its_folder_or_its_file() {
-  let packages = Packages::of(&[("app", "", &[""])])
-    .with_program("app::api", "tests/api")
-    .with_program("app::cart", "tests/cart.rs");
-  let program = |name: &str| Some(Owner::Program(name.to_owned()));
+fn a_file_belongs_to_the_only_program_that_declares_it() {
+  let api = Some(Owner::Program("app::api".to_owned()));
 
-  assert_eq!(packages.owner("tests/api/user.rs"), program("app::api"));
-  assert_eq!(packages.owner("tests/cart.rs"), program("app::cart"));
+  assert_eq!(owner_in_api("tests/api.rs", &[]), api);
+  assert_eq!(owner_in_api("tests/api/user.rs", &[]), api);
+}
 
-  let shared = Some(Owner::Package(String::new()));
-  assert_eq!(packages.owner("tests/common/mod.rs"), shared);
+#[test]
+fn a_shared_file_belongs_to_the_package() {
+  let package = Some(Owner::Package(String::new()));
+  let cart = [("tests/cart.rs", "mod common;\n")];
+  assert_eq!(owner_in_api("tests/common/mod.rs", &cart), package);
+
+  let path = "#[path = \"../tests/api/user.rs\"]\nmod user;\n";
+  let lib = [("src/lib.rs", path)];
+  assert_eq!(owner_in_api("tests/api/user.rs", &lib), package);
+  assert_eq!(owner_in_api("tests/unknown.rs", &[]), package);
 }
