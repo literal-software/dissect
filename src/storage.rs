@@ -35,7 +35,7 @@ pub fn write(path: &Path, value: &impl Serialize) -> Result<()> {
   Ok(())
 }
 
-/// Reads a value that [`write`] wrote.
+/// Reads a value that [`write()`] wrote.
 ///
 /// # Errors
 ///
