@@ -112,6 +112,8 @@ database or keys, and the commands for other CI systems.
 
 - **Files:** A test that reads Rust source at run time, or a file that is also
   compiled in, needs a rule in the settings.
+- **Modules behind `cfg`:** A Rust file that this build does not compile counts
+  as a file that any test can read. If no test reads it, add it to `ignore`.
 - **Outside services:** A changed database, network service or environment
   variable selects no test.
 - **Processes:** A program that a test starts is recorded when it is a part of
