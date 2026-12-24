@@ -7,5 +7,6 @@ pub mod plan;
 pub mod profile;
 pub mod project;
 pub mod record;
+pub mod report;
 pub mod select;
 pub mod storage;
