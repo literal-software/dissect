@@ -4,6 +4,6 @@ mod changes;
 mod decision;
 mod selection;
 
-pub use changes::{Cause, Changes};
-pub use decision::{Decision, Reason};
-pub use selection::Selection;
+pub(crate) use changes::{Cause, Changes};
+pub(crate) use decision::{Decision, Reason};
+pub(crate) use selection::Selection;

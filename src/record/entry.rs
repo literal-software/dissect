@@ -8,7 +8,7 @@ use crate::project::Files;
 
 /// The last result of a test.
 #[derive(Debug, Clone, PartialEq)]
-pub struct Entry {
+pub(crate) struct Entry {
   /// How long the test took, in milliseconds.
   pub millis: u32,
   /// What the test used, if it passed. A test that failed runs again until
@@ -18,7 +18,7 @@ pub struct Entry {
 
 /// What a test used in the run that passed.
 #[derive(Debug, Clone, PartialEq)]
-pub struct Passed {
+pub(crate) struct Passed {
   /// The functions that ran, in ascending order.
   pub functions: Vec<VersionId>,
   /// The files that the test can read.

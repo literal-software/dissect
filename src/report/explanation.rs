@@ -7,7 +7,7 @@ use crate::record::TestId;
 use crate::select::{Cause, Decision, Reason};
 
 /// Says why a test runs, or why it does not.
-pub fn explanation(decision: &Decision, words: Words<'_>) -> String {
+pub(crate) fn explanation(decision: &Decision, words: Words<'_>) -> String {
   let mut text = format!("{}\n", decision.test);
 
   if decision.is_selected() {

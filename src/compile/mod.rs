@@ -6,12 +6,7 @@
 //! which crates are compiled again, so an unchanged crate keeps its summary.
 
 mod build;
-mod dependencies;
-mod invocation;
-mod program;
-mod setup;
-pub mod wrapper;
+mod summaries;
+pub(crate) mod wrapper;
 
-pub use build::{Build, build};
-pub use program::Program;
-pub use setup::instrument;
+pub(crate) use build::{Build, Program, build, instrument};

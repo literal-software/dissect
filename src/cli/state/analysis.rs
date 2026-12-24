@@ -1,0 +1,77 @@
+//! The state after a build: which tests exist and which are affected.
+
+use anyhow::Result;
+
+use super::Project;
+use crate::compile::Build;
+use crate::execute::Tests;
+use crate::plan::{Bundle, Chunk};
+use crate::project::Files;
+use crate::record::{Snapshot, Trace};
+use crate::report::Words;
+use crate::select::Selection;
+
+/// A project after a build, with the tests in it.
+pub(in crate::cli) struct Analysis {
+  pub project: Project,
+  pub build: Build,
+  pub tests: Tests,
+  /// The files that can be the input of a test.
+  pub(super) relevant: Files,
+}
+
+impl Analysis {
+  /// The state of the project that the build belongs to.
+  pub fn snapshot(&self) -> Snapshot<'_> {
+    Snapshot {
+      environment: &self.project.environment,
+      index: &self.build.index,
+      files: &self.relevant,
+      sources: &self.build.sources,
+      settings: &self.project.workspace.settings,
+    }
+  }
+
+  /// Compares the build with the record.
+  pub fn select(&self) -> Selection {
+    let record = &self.project.record;
+    Selection::between(record, self.snapshot(), &self.tests.active)
+  }
+
+  /// Describes the reasons of a selection.
+  pub fn words(&self) -> Words<'_> {
+    Words {
+      record: &self.project.record,
+      index: &self.build.index,
+    }
+  }
+
+  /// Packs the state for other machines.
+  pub fn into_bundle(self, chunks: Vec<Chunk>) -> Bundle {
+    Bundle {
+      options: self.project.common.build,
+      environment: self.project.environment,
+      index: self.build.index,
+      files: self.relevant,
+      sources: self.build.sources,
+      settings: self.project.workspace.settings,
+      all_tests: self.tests.all,
+      active_tests: self.tests.active,
+      include_ignored: self.project.common.include_ignored,
+      chunks,
+    }
+  }
+
+  /// Takes over the results of a run and writes the record.
+  pub fn update(&mut self, traces: Vec<Trace>) -> Result<()> {
+    let mut record = std::mem::take(&mut self.project.record);
+    record.update(self.snapshot(), &self.tests.all, traces);
+    self.project.record = record;
+
+    if self.select().selected().is_empty() {
+      self.project.record.settled = Some(self.project.digest(&self.relevant));
+    }
+
+    self.project.record.write(&self.project.record_file)
+  }
+}

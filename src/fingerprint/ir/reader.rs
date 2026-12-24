@@ -2,8 +2,7 @@
 
 use std::io::{BufRead, Result};
 
-use super::constants::Constants;
-use super::function::OpenFunction;
+use super::items::{Constants, OpenFunction};
 use super::metadata::Metadata;
 use crate::fingerprint::{Definition, Hasher, Role};
 
@@ -15,7 +14,7 @@ const MODULE_ASSEMBLY: &str = "module asm";
 /// # Errors
 ///
 /// Returns the error of the input.
-pub fn read(mut input: impl BufRead) -> Result<Vec<Definition>> {
+pub(crate) fn read(mut input: impl BufRead) -> Result<Vec<Definition>> {
   let mut reader = Reader::default();
   let mut bytes = Vec::new();
 

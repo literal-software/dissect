@@ -10,11 +10,11 @@ use serde::{Deserialize, Serialize};
 use crate::fingerprint::{Digest, Function};
 
 /// The number of a [`Version`].
-pub type VersionId = u32;
+pub(crate) type VersionId = u32;
 
 /// A function as it was when a test ran it.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub struct Version {
+pub(crate) struct Version {
   /// The mangled name without its disambiguators.
   pub name: String,
   /// The path as a person writes it.
@@ -39,7 +39,7 @@ impl Version {
 
 /// The versions by number.
 #[derive(Debug, Default)]
-pub struct Interner {
+pub(crate) struct Interner {
   versions: Vec<Version>,
   numbers: HashMap<Version, VersionId>,
 }

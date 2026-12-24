@@ -6,7 +6,7 @@ use super::Cause;
 
 /// Whether a test runs.
 #[derive(Debug, Clone, PartialEq)]
-pub struct Decision {
+pub(crate) struct Decision {
   /// The test.
   pub test: TestId,
   /// Why it runs. A test without a reason does not run.
@@ -22,7 +22,7 @@ impl Decision {
 
 /// Why a test runs.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
-pub enum Reason {
+pub(crate) enum Reason {
   /// The command asks for every test.
   Forced,
   /// No earlier result counts, because these parts of the environment

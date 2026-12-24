@@ -10,7 +10,7 @@ const VERSION_BITS: u64 = 0xffff_ffff;
 
 /// Where the parts of a profile are, in bytes.
 #[derive(Debug, PartialEq, Eq)]
-pub struct Layout {
+pub(super) struct Layout {
   /// The number of functions.
   pub functions: usize,
   /// The offset of the first function record.
@@ -99,13 +99,13 @@ fn size(profile: &[u8], field: usize) -> Result<usize> {
 }
 
 /// Reads eight bytes at an offset.
-pub fn read_u64(bytes: &[u8], at: usize) -> Result<u64> {
+pub(super) fn read_u64(bytes: &[u8], at: usize) -> Result<u64> {
   let part = bytes.get(at..at + 8).context("the profile is too short")?;
   Ok(u64::from_le_bytes(part.try_into()?))
 }
 
 /// Reads four bytes at an offset.
-pub fn read_u32(bytes: &[u8], at: usize) -> Result<u32> {
+pub(super) fn read_u32(bytes: &[u8], at: usize) -> Result<u32> {
   let part = bytes.get(at..at + 4).context("the profile is too short")?;
   Ok(u32::from_le_bytes(part.try_into()?))
 }

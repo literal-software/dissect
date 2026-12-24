@@ -5,7 +5,7 @@ mod json;
 mod summary;
 mod words;
 
-pub use explanation::explanation;
-pub use json::Decisions;
-pub use summary::Summary;
-pub use words::{Words, count};
+pub(crate) use explanation::explanation;
+pub(crate) use json::Decisions;
+pub(crate) use summary::Summary;
+pub(crate) use words::{Words, count};

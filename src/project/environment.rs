@@ -10,7 +10,8 @@ use anyhow::{Context, Result, ensure};
 use ignore::WalkBuilder;
 use serde::{Deserialize, Serialize};
 
-use super::{CACHE_TAG, Workspace, relative};
+use super::files::is_generated;
+use super::{Workspace, relative};
 use crate::fingerprint::{Digest, Hasher};
 
 /// Raise it when the meaning of a fingerprint or of a record changes. Every
@@ -28,7 +29,7 @@ const BUILD_VARIABLES: [&str; 5] = [
 
 /// The compiler and the build settings, by a name that a person knows.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Environment(BTreeMap<String, String>);
+pub(crate) struct Environment(BTreeMap<String, String>);
 
 impl Environment {
   /// Reads the environment of a workspace.
@@ -86,7 +87,7 @@ impl Environment {
 /// # Errors
 ///
 /// Returns an error when the compiler does not name its host.
-pub fn host() -> Result<String> {
+pub(crate) fn host() -> Result<String> {
   let version = compiler()?;
   let host = version.lines().find_map(|line| line.strip_prefix("host: "));
   host
@@ -128,7 +129,7 @@ fn file_digest(path: &Path) -> Result<Digest> {
 fn folder_digest(folder: &Path) -> Result<Digest> {
   let mut hasher = Hasher::default();
   let walk = WalkBuilder::new(folder)
-    .filter_entry(|entry| !entry.path().join(CACHE_TAG).exists())
+    .filter_entry(|entry| !is_generated(entry))
     .sort_by_file_path(Ord::cmp)
     .build();
 

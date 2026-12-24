@@ -1,0 +1,34 @@
+//! The summary files, one for each compiled crate.
+
+use std::fs;
+use std::path::Path;
+
+use anyhow::Result;
+use rayon::prelude::*;
+
+use crate::fingerprint::Summary;
+use crate::storage;
+
+/// The extension of a summary file.
+const EXTENSION: &str = "summary";
+
+/// Writes the summary of one crate.
+pub(super) fn write(
+  folder: &Path,
+  name: &str,
+  summary: &Summary,
+) -> Result<()> {
+  storage::write(&folder.join(format!("{name}.{EXTENSION}")), summary)
+}
+
+/// Reads the summaries of all crates.
+pub(super) fn read_all(folder: &Path) -> Result<Vec<Summary>> {
+  let entries: Result<Vec<_>, _> = fs::read_dir(folder)?.collect();
+
+  entries?
+    .into_par_iter()
+    .map(|entry| entry.path())
+    .filter(|path| path.extension().is_some_and(|it| it == EXTENSION))
+    .map(|path| storage::read(&path))
+    .collect()
+}

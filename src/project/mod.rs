@@ -2,16 +2,12 @@
 
 mod environment;
 mod files;
-mod options;
-mod pattern;
-mod readable;
 mod settings;
 mod workspace;
 
-pub use environment::{Environment, host};
-pub use files::{CACHE_TAG, Files, mark_generated, relative};
-pub use options::BuildOptions;
-pub use pattern::Patterns;
-pub use readable::Readable;
-pub use settings::{FileRule, Runner, Settings};
-pub use workspace::Workspace;
+pub(crate) use environment::{Environment, host};
+pub(crate) use files::{Files, Readable, mark_generated, relative};
+#[cfg(test)]
+pub(crate) use settings::FileRule;
+pub(crate) use settings::{Patterns, Runner, Settings};
+pub(crate) use workspace::{BuildOptions, Workspace};

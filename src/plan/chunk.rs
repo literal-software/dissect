@@ -13,7 +13,7 @@ const UNKNOWN_MILLIS: u64 = 100;
 
 /// The tests of one machine.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Chunk {
+pub(crate) struct Chunk {
   /// The tests.
   pub tests: BTreeSet<TestId>,
   /// The expected time of all tests together, in milliseconds.
@@ -22,7 +22,7 @@ pub struct Chunk {
 
 /// How far a run is split.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Limits {
+pub(crate) struct Limits {
   /// The time that the tests of one chunk may take, added up.
   pub target: Duration,
   /// The highest number of chunks.
@@ -30,7 +30,7 @@ pub struct Limits {
 }
 
 /// Splits the tests into as few chunks as the target time allows.
-pub fn split(
+pub(crate) fn split(
   tests: &BTreeSet<TestId>,
   record: &Record,
   together: &[Patterns],

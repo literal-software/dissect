@@ -6,7 +6,7 @@ use crate::select::{Cause, Reason};
 
 /// Describes the reasons of one selection.
 #[derive(Clone, Copy)]
-pub struct Words<'a> {
+pub(crate) struct Words<'a> {
   /// The record that was compared.
   pub record: &'a Record,
   /// The build that was compared.
@@ -68,7 +68,7 @@ impl<'a> Words<'a> {
 }
 
 /// A number and its noun, such as `1 test` or `4,605 tests`.
-pub fn count(number: usize, noun: &str) -> String {
+pub(crate) fn count(number: usize, noun: &str) -> String {
   let digits = number.to_string();
   let mut text = String::new();
 

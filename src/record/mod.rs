@@ -6,6 +6,7 @@
 
 mod entry;
 mod interner;
+mod snapshot;
 mod stored;
 mod test_id;
 mod trace;
@@ -16,19 +17,20 @@ use std::rc::Rc;
 
 use anyhow::Result;
 
-pub use entry::{Entry, Passed};
-pub use interner::{Interner, Version, VersionId};
-pub use test_id::{TestId, WHOLE_PROGRAM};
-pub use trace::Trace;
+pub(crate) use entry::{Entry, Passed};
+pub(crate) use interner::{Interner, Version, VersionId};
+pub(crate) use snapshot::Snapshot;
+pub(crate) use test_id::TestId;
+pub(crate) use trace::Trace;
 
 use crate::fingerprint::{Digest, Index};
-use crate::project::{Environment, Files, Readable, Settings};
+use crate::project::{Environment, Files};
 use crate::storage;
 use stored::Stored;
 
 /// The record of all tests of one build.
 #[derive(Debug, Default)]
-pub struct Record {
+pub(crate) struct Record {
   /// The compiler and the settings that the entries belong to.
   pub environment: Environment,
   /// The functions that the entries refer to.
@@ -40,28 +42,6 @@ pub struct Record {
   /// The digest of the project when every test had passed.
   pub settled: Option<Digest>,
   tests: BTreeMap<TestId, Entry>,
-}
-
-/// The state of the project that a run belongs to.
-#[derive(Clone, Copy)]
-pub struct Snapshot<'a> {
-  /// The compiler and the build settings.
-  pub environment: &'a Environment,
-  /// The compiled functions.
-  pub index: &'a Index,
-  /// The files of the project.
-  pub files: &'a Files,
-  /// The source files of the workspace crates.
-  pub sources: &'a HashSet<String>,
-  /// The settings of the project.
-  pub settings: &'a Settings,
-}
-
-impl Snapshot<'_> {
-  /// The files that each test can read while it runs.
-  pub fn readable(&self) -> Readable<'_> {
-    Readable::new(self.files, self.settings, self.sources)
-  }
 }
 
 impl Record {

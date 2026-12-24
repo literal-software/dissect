@@ -8,6 +8,6 @@ mod bundle;
 mod chunk;
 mod document;
 
-pub use bundle::Bundle;
-pub use chunk::{Chunk, Limits, split};
-pub use document::Document;
+pub(crate) use bundle::Bundle;
+pub(crate) use chunk::{Chunk, Limits, split};
+pub(crate) use document::Document;

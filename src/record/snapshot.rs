@@ -1,0 +1,28 @@
+//! The state that a result belongs to.
+
+use std::collections::HashSet;
+
+use crate::fingerprint::Index;
+use crate::project::{Environment, Files, Readable, Settings};
+
+/// The state of the project that a run belongs to.
+#[derive(Clone, Copy)]
+pub(crate) struct Snapshot<'a> {
+  /// The compiler and the build settings.
+  pub environment: &'a Environment,
+  /// The compiled functions.
+  pub index: &'a Index,
+  /// The files of the project.
+  pub files: &'a Files,
+  /// The source files of the workspace crates.
+  pub sources: &'a HashSet<String>,
+  /// The settings of the project.
+  pub settings: &'a Settings,
+}
+
+impl Snapshot<'_> {
+  /// The files that each test can read while it runs.
+  pub fn readable(&self) -> Readable<'_> {
+    Readable::new(self.files, self.settings, self.sources)
+  }
+}

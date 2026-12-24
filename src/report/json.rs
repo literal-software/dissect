@@ -7,7 +7,7 @@ use crate::select::Selection;
 
 /// The decisions for all tests.
 #[derive(Debug, Serialize)]
-pub struct Decisions {
+pub(crate) struct Decisions {
   /// The number of tests that run.
   pub selected: usize,
   /// The number of tests.
@@ -18,7 +18,7 @@ pub struct Decisions {
 
 /// The decision for one test.
 #[derive(Debug, Serialize)]
-pub struct TestDecision {
+pub(crate) struct TestDecision {
   /// The test program.
   pub program: String,
   /// The path of the test inside the program.

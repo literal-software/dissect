@@ -6,12 +6,13 @@
 //! one digest that also covers the code that a recording cannot see.
 
 mod digest;
-mod graph;
 mod index;
-pub mod ir;
+pub(crate) mod ir;
 mod summary;
-pub mod symbol;
+mod symbol;
 
-pub use digest::{Digest, Hasher};
-pub use index::{Function, FunctionId, Index, reference_of};
-pub use summary::{Definition, Role, SourceLine, Summary};
+pub(crate) use digest::{Digest, Hasher};
+#[cfg(test)]
+pub(crate) use index::reference_of;
+pub(crate) use index::{Function, Index};
+pub(crate) use summary::{Definition, Role, SourceLine, Summary};

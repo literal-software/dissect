@@ -10,7 +10,7 @@ use crate::select::{Reason, Selection};
 const SHOWN: usize = 10;
 
 /// The overview of a selection.
-pub struct Summary {
+pub(crate) struct Summary {
   selected: usize,
   total: usize,
   /// The reasons in words, with the number of tests that have each.

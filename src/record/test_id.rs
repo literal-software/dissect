@@ -5,13 +5,13 @@ use std::fmt;
 use serde::{Deserialize, Serialize};
 
 /// The test name that stands for all tests of a program.
-pub const WHOLE_PROGRAM: &str = "*";
+const WHOLE_PROGRAM: &str = "*";
 
 /// A test, or all tests of a program when the runner cannot separate them.
 #[derive(
   Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize,
 )]
-pub struct TestId {
+pub(crate) struct TestId {
   /// The test program, such as `my-crate::api`.
   pub program: String,
   /// The path of the test inside the program.

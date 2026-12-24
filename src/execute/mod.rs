@@ -4,13 +4,8 @@
 //! program is that runner: [`worker`] starts the test with a profile file of
 //! its own and writes a [`Trace`](crate::record::Trace) when it ends.
 
-mod cargo_test;
-mod filter;
-mod nextest;
 mod runner;
 mod session;
-pub mod worker;
+pub(crate) mod worker;
 
-pub use nextest::{archive, run_archive};
-pub use runner::{Execution, Finished, Tests};
-pub use session::Session;
+pub(crate) use runner::{Execution, Tests, archive, run_archive};

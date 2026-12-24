@@ -4,14 +4,14 @@ use crate::fingerprint::Function;
 use crate::record::{Record, Snapshot, Version, VersionId};
 
 /// How the recorded functions differ from those of the build.
-pub struct Changes {
+pub(crate) struct Changes {
   /// By the number of the version. `None` means that it is still the same.
   causes: Vec<Option<Cause>>,
 }
 
 /// What happened to a function.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum Cause {
+pub(crate) enum Cause {
   /// The function's own code changed.
   OwnCode,
   /// Code changed that the function reaches and that no recording shows.

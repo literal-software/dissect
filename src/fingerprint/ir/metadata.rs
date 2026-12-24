@@ -6,7 +6,7 @@ use crate::fingerprint::SourceLine;
 
 /// The files and the functions of the debug metadata.
 #[derive(Default)]
-pub struct Metadata {
+pub(super) struct Metadata {
   files: HashMap<String, String>,
   functions: HashMap<String, (String, u32)>,
 }

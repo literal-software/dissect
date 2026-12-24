@@ -14,17 +14,17 @@ use crate::record::Trace;
 use crate::storage;
 
 /// The variable that names the folder of the session.
-pub const SESSION_FOLDER: &str = "CARGO_DISSECT_SESSION";
+pub(super) const SESSION_FOLDER: &str = "CARGO_DISSECT_SESSION";
 
 /// The argument that tells this program to act as the worker.
-pub const WORKER: &str = "__test";
+pub(super) const WORKER: &str = "__test";
 
 /// The name of the file that tells the workers what to do.
 const TASK: &str = "task";
 
 /// What the workers do.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub enum Task {
+pub(super) enum Task {
   /// Only list tests. Nothing is recorded.
   List,
   /// Record each test. The runner starts one process for each.
@@ -35,7 +35,7 @@ pub enum Task {
 
 /// What a worker does with one test program.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct ProgramTask {
+pub(super) struct ProgramTask {
   /// The name of the program.
   pub id: String,
   /// Whether it runs.
@@ -43,7 +43,7 @@ pub struct ProgramTask {
 }
 
 /// A run of the tests.
-pub struct Session {
+pub(super) struct Session {
   folder: TempDir,
 }
 
@@ -85,12 +85,12 @@ impl Session {
 }
 
 /// Reads the task in the worker.
-pub fn task(folder: &Path) -> Result<Task> {
+pub(super) fn task(folder: &Path) -> Result<Task> {
   storage::read(&folder.join(TASK))
 }
 
 /// The variable in which Cargo looks for the runner of the host platform.
-pub fn runner_variable() -> Result<String> {
+fn runner_variable() -> Result<String> {
   let host = host()?.to_uppercase().replace(['-', '.'], "_");
   Ok(format!("CARGO_TARGET_{host}_RUNNER"))
 }

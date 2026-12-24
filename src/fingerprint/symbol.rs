@@ -6,7 +6,7 @@ use std::borrow::Cow;
 ///
 /// Cargo derives a disambiguator from the lockfile and the profile, so the
 /// raw name of an unchanged function can differ between two builds.
-pub fn normalize(symbol: &str) -> Cow<'_, str> {
+pub(super) fn normalize(symbol: &str) -> Cow<'_, str> {
   let mut parts = crate_markers(symbol).peekable();
 
   if parts.peek().is_none() {
@@ -26,12 +26,12 @@ pub fn normalize(symbol: &str) -> Cow<'_, str> {
 }
 
 /// The readable path of a mangled name.
-pub fn readable(symbol: &str) -> String {
+pub(super) fn readable(symbol: &str) -> String {
   format!("{:#}", rustc_demangle::demangle(symbol))
 }
 
 /// The crate that defines the item: the first crate in its path.
-pub fn home_crate(symbol: &str) -> Option<&str> {
+pub(super) fn home_crate(symbol: &str) -> Option<&str> {
   let (_, end) = crate_markers(symbol).next()?;
   let rest = &symbol[end..];
   let digits = rest.bytes().take_while(u8::is_ascii_digit).count();
@@ -44,7 +44,7 @@ pub fn home_crate(symbol: &str) -> Option<&str> {
 }
 
 /// Whether the name belongs to a Rust item.
-pub fn is_mangled(symbol: &str) -> bool {
+pub(super) fn is_mangled(symbol: &str) -> bool {
   symbol.starts_with("_R") || symbol.starts_with("_ZN")
 }
 

@@ -6,7 +6,7 @@ use super::Digest;
 
 /// The items of one compiled crate and the files it was compiled from.
 #[derive(Debug, Default, PartialEq, Serialize, Deserialize)]
-pub struct Summary {
+pub(crate) struct Summary {
   /// The functions and the statics.
   pub definitions: Vec<Definition>,
   /// The source files, as rustc names them in its dependency file.
@@ -15,7 +15,7 @@ pub struct Summary {
 
 /// One compiled function or static.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct Definition {
+pub(crate) struct Definition {
   /// The mangled name.
   pub symbol: String,
   /// The hash of the code, with the content of each constant that it uses.
@@ -30,7 +30,7 @@ pub struct Definition {
 
 /// How a change of an item reaches a test.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-pub enum Role {
+pub(crate) enum Role {
   /// Coverage counts each run of the function.
   Counted,
   /// Nothing counts a run: derived code, code of a dependency, a static.
@@ -41,7 +41,7 @@ pub enum Role {
 
 /// A line of a source file.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct SourceLine {
+pub(crate) struct SourceLine {
   /// The path, relative to the workspace.
   pub file: String,
   /// The line number, from 1.

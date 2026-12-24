@@ -19,7 +19,7 @@ const LENGTH: usize = 16;
   Serialize,
   Deserialize,
 )]
-pub struct Digest([u8; LENGTH]);
+pub(crate) struct Digest([u8; LENGTH]);
 
 impl Digest {
   /// Hashes one block of bytes.
@@ -69,7 +69,7 @@ impl fmt::Debug for Digest {
 
 /// Builds a [`Digest`] from several parts.
 #[derive(Default)]
-pub struct Hasher(blake3::Hasher);
+pub(crate) struct Hasher(blake3::Hasher);
 
 impl Hasher {
   /// Adds bytes. Two adjacent writes are equal to one joined write.

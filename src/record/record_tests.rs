@@ -1,5 +1,6 @@
 use super::*;
 use crate::fingerprint::{Definition, Role, Summary, reference_of};
+use crate::project::Settings;
 
 fn index() -> Index {
   let definition = |symbol: &str| Definition {

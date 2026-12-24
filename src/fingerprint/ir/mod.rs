@@ -4,10 +4,9 @@
 //! reader depends on that order. It keeps the constants in memory and hashes
 //! each function while it reads it.
 
-mod constants;
-mod function;
+mod items;
 mod metadata;
 mod reader;
-mod scan;
+mod tokens;
 
-pub use reader::read;
+pub(crate) use reader::read;

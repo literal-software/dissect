@@ -15,7 +15,7 @@ const COUNTER_FIELD: usize = 16;
 /// # Errors
 ///
 /// Returns an error when the format is unknown or the file is damaged.
-pub fn executed(profile: &[u8]) -> Result<BTreeSet<u64>> {
+pub(crate) fn executed(profile: &[u8]) -> Result<BTreeSet<u64>> {
   let layout = Layout::read(profile)?;
   let mut found = BTreeSet::new();
 

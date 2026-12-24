@@ -1,0 +1,142 @@
+//! All functions of a build, each with one digest.
+//!
+//! A recording lists only the functions that the coverage counts. It does not
+//! show derived impls, statics or generic code of dependencies. The digest of
+//! each counted function also covers the code of this kind that it refers to.
+
+mod components;
+mod items;
+
+use std::collections::{BTreeMap, HashMap};
+
+use md5::{Digest as _, Md5};
+use serde::{Deserialize, Serialize};
+
+use super::{Digest, Role, SourceLine, Summary, symbol};
+use items::Items;
+
+/// The position of a function in an [`Index`].
+pub(crate) type FunctionId = u32;
+
+/// The functions of one build.
+#[derive(Debug, Default, Serialize, Deserialize)]
+pub(crate) struct Index {
+  functions: Vec<Function>,
+  /// The profile runtime names a function by a hash of its mangled name.
+  by_reference: HashMap<u64, FunctionId>,
+  by_name: HashMap<String, FunctionId>,
+  /// The uncounted items of the workspace by their readable path, to
+  /// explain a change.
+  silent: BTreeMap<String, Digest>,
+  startup: Digest,
+}
+
+/// A function that the coverage counts.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub(crate) struct Function {
+  /// The mangled name without its disambiguators.
+  pub name: String,
+  /// The path as a person writes it.
+  pub readable: String,
+  /// The hash of the function's own code.
+  pub own: Digest,
+  /// The hash of its code and of the uncounted code that it reaches.
+  pub digest: Digest,
+  /// Where the source of the function starts.
+  pub source: Option<SourceLine>,
+  /// The uncounted items of the workspace that the function reaches.
+  pub silent: Vec<String>,
+}
+
+impl Index {
+  /// Joins the crates of a build.
+  pub fn new(summaries: Vec<Summary>) -> Self {
+    let items = Items::collect(summaries);
+    let reach = items.reach();
+    let mut index = Self {
+      startup: items.startup(&reach),
+      silent: items.silent_of_workspace(),
+      ..Self::default()
+    };
+
+    for node in 0..items.nodes.len() {
+      if items.nodes[node].role == Role::Counted {
+        index.insert(&items, &reach, node);
+      }
+    }
+
+    index
+  }
+
+  /// The function with this name.
+  pub fn by_name(&self, name: &str) -> Option<&Function> {
+    self.by_name.get(name).map(|id| self.function(*id))
+  }
+
+  /// The function that a raw profile names by its hash.
+  pub fn by_reference(&self, reference: u64) -> Option<FunctionId> {
+    self.by_reference.get(&reference).copied()
+  }
+
+  /// The function at this position.
+  pub fn function(&self, id: FunctionId) -> &Function {
+    &self.functions[id as usize]
+  }
+
+  /// The hash of the code that can run before `main`.
+  pub fn startup(&self) -> Digest {
+    self.startup
+  }
+
+  /// The uncounted items of the workspace.
+  pub fn silent(&self) -> &BTreeMap<String, Digest> {
+    &self.silent
+  }
+
+  fn insert(&mut self, items: &Items, reach: &[Digest], node: usize) {
+    let item = &items.nodes[node];
+    let function = Function {
+      name: symbol::normalize(&item.symbol).into_owned(),
+      readable: symbol::readable(&item.symbol),
+      own: item.digest,
+      digest: reach[node],
+      source: item.source.clone(),
+      silent: items.silent_reached_from(node),
+    };
+
+    let id = self.insert_function(function);
+    self.by_reference.insert(reference_of(&item.symbol), id);
+  }
+
+  /// Two crates can define the same name, such as a library and its test
+  /// build. They share one entry, which changes when either of them does.
+  fn insert_function(&mut self, function: Function) -> FunctionId {
+    if let Some(&id) = self.by_name.get(&function.name) {
+      let known = &mut self.functions[id as usize];
+      known.own = Digest::of_set([known.own, function.own]);
+      known.digest = Digest::of_set([known.digest, function.digest]);
+      known.silent.extend(function.silent);
+      known.silent.sort_unstable();
+      known.silent.dedup();
+      return id;
+    }
+
+    let id = FunctionId::try_from(self.functions.len())
+      .expect("a build has fewer than four billion functions");
+    self.by_name.insert(function.name.clone(), id);
+    self.functions.push(function);
+    id
+  }
+}
+
+/// The hash by which the profile runtime names a function.
+pub(crate) fn reference_of(symbol: &str) -> u64 {
+  let hash = Md5::digest(symbol.as_bytes());
+  let mut first = [0; 8];
+  first.copy_from_slice(&hash[..8]);
+  u64::from_le_bytes(first)
+}
+
+#[cfg(test)]
+#[path = "index_tests.rs"]
+mod tests;

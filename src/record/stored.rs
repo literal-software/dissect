@@ -15,7 +15,7 @@ const FORMAT: u32 = 1;
 
 /// A record without repeated content.
 #[derive(Serialize, Deserialize)]
-pub struct Stored {
+pub(super) struct Stored {
   format: u32,
   environment: Environment,
   versions: Vec<Version>,

@@ -6,7 +6,7 @@ use super::Bundle;
 
 /// The content of `plan.json`.
 #[derive(Debug, Serialize)]
-pub struct Document {
+pub(crate) struct Document {
   /// The number of tests that a full run would run.
   pub total: usize,
   /// The number of tests that run.
@@ -17,7 +17,7 @@ pub struct Document {
 
 /// One chunk of a plan.
 #[derive(Debug, Serialize)]
-pub struct ChunkDocument {
+pub(crate) struct ChunkDocument {
   /// The number for `cargo dissect run --chunk`.
   pub number: usize,
   /// The expected time of all tests together, in milliseconds.

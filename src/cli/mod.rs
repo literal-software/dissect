@@ -1,8 +1,8 @@
 //! The commands.
 
-mod analysis;
 mod arguments;
 mod commands;
+mod state;
 
 use std::process::ExitCode;
 
@@ -17,7 +17,7 @@ use arguments::{Cargo, Command};
 ///
 /// Returns an error when the command cannot do its work. A test that fails
 /// gives an exit code and not an error.
-pub fn run() -> Result<ExitCode> {
+pub(crate) fn run() -> Result<ExitCode> {
   let Cargo::Dissect(arguments) = Cargo::parse();
 
   match arguments.command {

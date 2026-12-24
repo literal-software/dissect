@@ -7,7 +7,7 @@ use crate::project::Readable;
 use crate::record::{Passed, Record, Snapshot, TestId};
 
 /// The decisions for all tests.
-pub struct Selection {
+pub(crate) struct Selection {
   /// One decision for each test, in the order of their names.
   pub decisions: Vec<Decision>,
 }

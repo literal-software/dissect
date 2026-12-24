@@ -18,7 +18,7 @@ use tempfile::NamedTempFile;
 /// # Errors
 ///
 /// Returns an error when the file cannot be written.
-pub fn write(path: &Path, value: &impl Serialize) -> Result<()> {
+pub(crate) fn write(path: &Path, value: &impl Serialize) -> Result<()> {
   let folder = path.parent().context("the path has no folder")?;
   fs::create_dir_all(folder)
     .with_context(|| format!("cannot create {}", folder.display()))?;
@@ -40,7 +40,7 @@ pub fn write(path: &Path, value: &impl Serialize) -> Result<()> {
 /// # Errors
 ///
 /// Returns an error when the file is missing or damaged.
-pub fn read<T: DeserializeOwned>(path: &Path) -> Result<T> {
+pub(crate) fn read<T: DeserializeOwned>(path: &Path) -> Result<T> {
   let file = fs::File::open(path)
     .with_context(|| format!("cannot open {}", path.display()))?;
   let mut bytes = Vec::new();

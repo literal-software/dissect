@@ -4,14 +4,14 @@ use std::process::ExitCode;
 
 use anyhow::Result;
 
-use crate::cli::analysis::{Analysis, Project};
 use crate::cli::arguments::{RecordOptions, RunOptions};
-use crate::compile::wrapper::exit_code;
+use crate::cli::state::{Analysis, Project};
+use crate::process::exit_code;
 use crate::report::{Summary, count};
 use crate::select::Selection;
 
 /// Runs the affected tests.
-pub fn run(options: &RunOptions) -> Result<ExitCode> {
+pub(in crate::cli) fn run(options: &RunOptions) -> Result<ExitCode> {
   let project = Project::open(&options.common)?;
 
   if project.is_settled() {
@@ -26,7 +26,7 @@ pub fn run(options: &RunOptions) -> Result<ExitCode> {
 }
 
 /// Runs every test.
-pub fn record(options: &RecordOptions) -> Result<ExitCode> {
+pub(in crate::cli) fn record(options: &RecordOptions) -> Result<ExitCode> {
   let analysis = Project::open(&options.common)?.analyze()?;
   let selection = Selection::everything(&analysis.tests.active);
   execute(analysis, &selection, &options.arguments, true)

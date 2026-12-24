@@ -15,7 +15,7 @@ use crate::storage;
 
 /// Everything that a run and a merge need to know about the build.
 #[derive(Serialize, Deserialize)]
-pub struct Bundle {
+pub(crate) struct Bundle {
   /// The options of the build.
   pub options: BuildOptions,
   /// The compiler and the build settings.

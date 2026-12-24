@@ -12,7 +12,7 @@ use crate::storage;
 
 /// The result of one test and the functions that it ran.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct Trace {
+pub(crate) struct Trace {
   /// The test.
   pub test: TestId,
   /// Whether it passed.
