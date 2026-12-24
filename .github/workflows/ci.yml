@@ -30,6 +30,7 @@ jobs:
       - run: cargo +stable doc --no-deps --locked
         env:
           RUSTDOCFLAGS: -D warnings
+      - run: npx --yes markdownlint-cli2@0.24.0
 
   # The oldest supported compiler writes another version of the profile
   # format than the newest.

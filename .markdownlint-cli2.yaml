@@ -1,0 +1,4 @@
+# The ruleset is in `.markdownlint.yml`.
+globs:
+  - "**/*.md"
+gitignore: true

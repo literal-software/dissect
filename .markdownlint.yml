@@ -1,0 +1,55 @@
+# MD FORMATTING
+
+# Default state for all rules
+default: true
+
+# Disable 'different heading style' and 'headings should be surrounded by blank lines'
+MD003: false
+
+# Disable list indent
+MD007: false
+
+MD022: false
+
+# Line length: prose wraps at 80 and may run to 100 to avoid an awkward
+# break; 130 is the ceiling the linter enforces. Code and tables are exempt.
+MD013:
+  line_length: 130
+  code_blocks: false
+  tables: false
+
+# Allow duplicated heading for different sections
+MD024: false
+
+# Allow multiple top-level headings
+MD025: false
+
+# Allow trailing punctuation in "headings"
+# (needed for YAML front-matter incorrectly flagged as headings)
+MD026: false
+
+# Allow blank lines inside blockquotes (callouts span multiple paragraphs)
+MD028: false
+
+# Allow non blank lines around list
+MD032: false
+
+# Allow inline HTML
+MD033: false
+
+# Allow bare urls
+MD034: false
+
+# disable first-line headings
+MD041: false
+
+# disable no-alt-text
+MD045: false
+
+# Code block style: always fenced.
+MD046: fenced
+
+# Use underscores for emphasis (italics)
+MD049:
+  enabled: true
+  style: underscore
