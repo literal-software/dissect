@@ -47,7 +47,14 @@ fn modules(source: &str, root: &Path) -> Vec<String> {
 
 /// A module in another file.
 #[derive(Debug, PartialEq, Eq)]
-enum Declaration {
+struct Declaration {
+  /// The modules with a body around it: `a/b` for `mod a { mod b { .. } }`.
+  inside: PathBuf,
+  module: Module,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+enum Module {
   /// `mod name;`
   Name(String),
   /// `#[path = "file.rs"]`
@@ -55,48 +62,71 @@ enum Declaration {
 }
 
 impl Declaration {
-  /// Where the module can be. The first two places belong to the root of a
-  /// crate or a `mod.rs`, and the others to any other file.
+  /// Where the module can be. The first folder belongs to the root of a crate
+  /// or a `mod.rs`, and the second one to any other file.
   fn places(&self, file: &Path) -> Vec<PathBuf> {
     let folder = file.parent().unwrap_or(Path::new(""));
+    let is_inside = !self.inside.as_os_str().is_empty();
 
-    match self {
-      Self::Path(path) => vec![folder.join(path)],
-      Self::Name(name) => [folder.to_owned(), file.with_extension("")]
-        .iter()
-        .flat_map(|it| {
-          [it.join(format!("{name}.rs")), it.join(name).join("mod.rs")]
-        })
-        .collect(),
-    }
+    [folder.to_owned(), file.with_extension("")]
+      .iter()
+      .map(|it| it.join(&self.inside))
+      .enumerate()
+      .flat_map(|(at, it)| match &self.module {
+        Module::Name(name) => {
+          vec![it.join(format!("{name}.rs")), it.join(name).join("mod.rs")]
+        }
+        // Without a module around it, the path starts at the file's folder.
+        Module::Path(path) if at == 0 || is_inside => vec![it.join(path)],
+        Module::Path(_) => Vec::new(),
+      })
+      .collect()
   }
 }
 
 /// Reads the declarations that have a line of their own, as rustfmt writes
-/// them.
+/// them. The end of a body has the same indentation as its start.
 fn declarations(text: &str) -> Vec<Declaration> {
-  let lines = text.lines().map(str::trim);
-  lines
-    .filter_map(|line| path(line).or_else(|| name(line)))
-    .collect()
+  let mut found = Vec::new();
+  let mut bodies: Vec<(usize, &str)> = Vec::new();
+
+  for line in text.lines() {
+    let indentation = line.len() - line.trim_start().len();
+    let line = line.trim();
+
+    if line == "}" && bodies.last().is_some_and(|it| it.0 == indentation) {
+      bodies.pop();
+    } else if let Some(name) = name(line, " {") {
+      bodies.push((indentation, name));
+    } else if let Some(module) = path(line).or_else(|| file(line)) {
+      let inside = bodies.iter().map(|it| it.1).collect();
+      found.push(Declaration { inside, module });
+    }
+  }
+
+  found
 }
 
-fn path(line: &str) -> Option<Declaration> {
+fn path(line: &str) -> Option<Module> {
   let value = line.strip_prefix("#[path")?.trim_start();
   let value = value.strip_prefix('=')?.trim_start();
   let (path, _) = value.strip_prefix('"')?.split_once('"')?;
-  Some(Declaration::Path(path.to_owned()))
+  Some(Module::Path(path.to_owned()))
 }
 
-fn name(line: &str) -> Option<Declaration> {
-  let (start, name) = line.strip_suffix(';')?.rsplit_once("mod ")?;
+fn file(line: &str) -> Option<Module> {
+  name(line, ";").map(|name| Module::Name(name.to_owned()))
+}
+
+/// The name in a line such as `pub mod name;`, which has this end.
+fn name<'a>(line: &'a str, end: &str) -> Option<&'a str> {
+  let (start, name) = line.strip_suffix(end)?.rsplit_once("mod ")?;
   let start = start.trim_end();
   let is_name = name.chars().all(|it| it.is_alphanumeric() || it == '_');
   let is_public =
     start == "pub" || start.starts_with("pub(") && start.ends_with(')');
 
-  let is_declaration = is_name && (start.is_empty() || is_public);
-  is_declaration.then(|| Declaration::Name(name.to_owned()))
+  (is_name && (start.is_empty() || is_public)).then_some(name)
 }
 
 #[cfg(test)]

@@ -62,18 +62,61 @@ fn a_file_that_no_source_declares_is_not_found() {
 }
 
 #[test]
+fn a_module_inside_a_module_with_a_body_is_found() {
+  let main = "mod common;\n\nmod orders {\n  use super::*;\n\n  \
+              #[cfg(feature = \"slow\")]\n  pub mod slow;\n\n  \
+              mod lines {\n    #[path = \"old.rs\"]\n    mod price;\n  }\n}\n\n\
+              #[cfg(windows)]\nmod windows;\n";
+
+  let project = project(&[
+    ("tests/api/main.rs", main),
+    ("tests/api/orders/slow.rs", ""),
+    ("tests/api/orders/lines/old.rs", ""),
+    ("tests/api/windows.rs", ""),
+    // No module has these files.
+    ("tests/api/slow.rs", ""),
+    ("tests/api/orders/windows.rs", ""),
+  ]);
+
+  assert_eq!(
+    found(&project, &["tests/api/main.rs"]),
+    [
+      "tests/api/orders/lines/old.rs",
+      "tests/api/orders/slow.rs",
+      "tests/api/windows.rs"
+    ]
+  );
+}
+
+#[test]
+fn a_module_inside_an_ordinary_file_is_in_the_folder_of_that_file() {
+  let text = "mod drivers {\n  mod remote;\n}\n";
+  let project =
+    project(&[("src/store.rs", text), ("src/store/drivers/remote.rs", "")]);
+
+  let remote = ["src/store/drivers/remote.rs"];
+  assert_eq!(found(&project, &["src/store.rs"]), remote);
+}
+
+#[test]
 fn each_form_of_a_declaration_is_read() {
   let text = "mod a;\n  pub mod b;\npub(in crate::x) mod c;\n\
-              #[path = \"tests/d.rs\"]\nmod inline {\n";
-  let name = |it: &str| Declaration::Name(it.to_owned());
+              #[path = \"tests/d.rs\"]\nmod inline {\n  mod e;\n}\nmod f;\n";
+  let found = |inside: &str, module| Declaration {
+    inside: inside.into(),
+    module,
+  };
+  let name = |it: &str| Module::Name(it.to_owned());
 
   assert_eq!(
     declarations(text),
     [
-      name("a"),
-      name("b"),
-      name("c"),
-      Declaration::Path("tests/d.rs".to_owned())
+      found("", name("a")),
+      found("", name("b")),
+      found("", name("c")),
+      found("", Module::Path("tests/d.rs".to_owned())),
+      found("inline", name("e")),
+      found("", name("f")),
     ]
   );
 }
