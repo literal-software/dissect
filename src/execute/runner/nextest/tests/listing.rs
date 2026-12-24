@@ -1,7 +1,7 @@
 use super::*;
 
 const LIST: &str = r#"{
-  "test-count": 3,
+  "test-count": 2,
   "rust-suites": {
     "app::api": {
       "testcases": {
@@ -9,11 +9,6 @@ const LIST: &str = r#"{
           "kind": "test",
           "ignored": false,
           "filter-match": { "status": "matches" }
-        },
-        "slow": {
-          "kind": "test",
-          "ignored": true,
-          "filter-match": { "status": "mismatch", "reason": "ignored" }
         },
         "left_out": {
           "kind": "test",
@@ -25,16 +20,12 @@ const LIST: &str = r#"{
   }
 }"#;
 
-fn active(include_ignored: bool) -> Vec<String> {
-  let listing: Listing = serde_json::from_str(LIST).unwrap();
-  let tests = listing.tests(include_ignored);
-
-  assert_eq!(tests.all.len(), 3);
-  tests.active.into_iter().map(|test| test.name).collect()
-}
-
 #[test]
-fn an_ignored_test_is_active_only_on_request() {
-  assert_eq!(active(false), ["saves"]);
-  assert_eq!(active(true), ["saves", "slow"]);
+fn a_test_that_nextest_leaves_out_is_not_active() {
+  let listing: Listing = serde_json::from_str(LIST).unwrap();
+  let tests = listing.tests();
+  let active: Vec<_> = tests.active.iter().map(|it| &it.name).collect();
+
+  assert_eq!(tests.all.len(), 2);
+  assert_eq!(active, ["saves"]);
 }
