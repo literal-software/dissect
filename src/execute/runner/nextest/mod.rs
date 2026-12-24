@@ -27,6 +27,7 @@ pub(super) fn list(execution: Execution<'_>) -> Result<Tests> {
   command
     .args(["--message-format", "json"])
     .args(execution.options.for_nextest())
+    .args(ignored(execution))
     .stdout(Stdio::piped())
     .stderr(Stdio::piped());
   instrument(&mut command, execution.workspace)?;
@@ -41,7 +42,7 @@ pub(super) fn list(execution: Execution<'_>) -> Result<Tests> {
 
   let listing: Listing = serde_json::from_slice(&output.stdout)
     .context("nextest gave an unknown list")?;
-  Ok(listing.tests(execution.include_ignored))
+  Ok(listing.tests())
 }
 
 /// Builds nothing new and runs the selected tests.
@@ -71,17 +72,22 @@ fn finish(
     command.args(["-E", &expression]);
   }
 
-  if execution.include_ignored {
-    command.args(["--run-ignored", "all"]);
-  }
-
-  command.args(execution.arguments);
+  command.args(ignored(execution)).args(execution.arguments);
   session.attach(&mut command)?;
 
   Ok(Finished {
     status: command.status().context("cannot start cargo nextest")?,
     traces: session.traces()?,
   })
+}
+
+/// The options that add the tests with `#[ignore]`.
+fn ignored(execution: Execution<'_>) -> &'static [&'static str] {
+  if execution.include_ignored {
+    &["--run-ignored", "all"]
+  } else {
+    &[]
+  }
 }
 
 fn nextest(action: &str) -> Command {

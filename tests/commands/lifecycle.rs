@@ -1,5 +1,7 @@
 //! Follows a project over several runs.
 
+use std::fs;
+
 use crate::support::{Project, names};
 
 const CART: &str = "shop/src/cart.rs";
@@ -82,4 +84,22 @@ fn cargo_test_runs_the_programs_with_affected_tests() {
   let text = project.succeed(&run);
   assert!(text.contains("no change affects shop::receipt"), "{text}");
   assert!(text.contains("test largest_number ... ok"), "{text}");
+}
+
+#[test]
+fn an_ignored_test_that_the_profile_leaves_out_does_not_count() {
+  let project = Project::new();
+  let tests = "shop/tests/shipping.rs";
+  project.edit(tests, "#[test]", "#[test]\n#[ignore]");
+
+  fs::create_dir(project.path(".config")).unwrap();
+  fs::write(
+    project.path(".config/nextest.toml"),
+    "[profile.default]\ndefault-filter = 'not test(=post)'\n",
+  )
+  .unwrap();
+
+  let run = ["run", "--include-ignored"];
+  project.succeed(&run);
+  assert!(project.succeed(&run).starts_with("Nothing changed."));
 }
