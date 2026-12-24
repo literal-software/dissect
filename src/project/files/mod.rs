@@ -1,9 +1,9 @@
 //! The files that a test can read while it runs.
 //!
-//! A compiled file needs no entry here: the fingerprints cover it. Any other
-//! file can be the input of a test, so it counts for every test until a
-//! setting says otherwise.
+//! A compiled file needs no entry here: the fingerprints cover it. Another
+//! file counts when the source code names it or when a setting asks for it.
 
+mod named;
 mod path;
 mod readable;
 mod walk;
@@ -15,6 +15,8 @@ use anyhow::{Context, Result};
 use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
 
+pub(crate) use named::Named;
+use named::Naming;
 pub(crate) use path::relative;
 pub(crate) use readable::Readable;
 pub(super) use walk::is_generated;
@@ -72,6 +74,9 @@ impl Files {
 
   /// Leaves out the files that the settings ignore. A file that is compiled
   /// into the code, such as a README in a doc comment, stays.
+  ///
+  /// Each of these files can be the input of a build script or a macro, so a
+  /// change needs a build. [`Readable`] decides whether it affects a test.
   pub fn relevant(
     &self,
     settings: &Settings,
@@ -121,9 +126,10 @@ impl FromIterator<(String, Digest)> for Files {
   }
 }
 
-/// A file with a rule is never ignored.
+/// A file that the settings ask for is never ignored.
 fn is_ignored(settings: &Settings, path: &str) -> bool {
-  !has_rule(settings, path) && settings.ignore.match_path(path)
+  let is_wanted = has_rule(settings, path) || settings.watch.match_path(path);
+  !is_wanted && settings.ignore.match_path(path)
 }
 
 fn has_rule(settings: &Settings, path: &str) -> bool {

@@ -3,7 +3,7 @@ use std::collections::HashSet;
 use super::super::Cause;
 use super::*;
 use crate::fingerprint::{Definition, Digest, Index, Role, Summary};
-use crate::project::{Dependencies, Environment, Files, Settings};
+use crate::project::{Dependencies, Environment, Files, Named, Settings};
 use crate::record::Trace;
 
 /// A project with counted functions, each given as a name and its code.
@@ -12,6 +12,7 @@ struct Project {
   environment: Environment,
   files: Files,
   sources: HashSet<String>,
+  named: Named,
   settings: Settings,
 }
 
@@ -37,6 +38,7 @@ impl Project {
       environment: Environment::default(),
       files: Files::default(),
       sources: HashSet::new(),
+      named: Named::default(),
       settings: Settings::default(),
     }
   }
@@ -47,6 +49,7 @@ impl Project {
       index: &self.index,
       files: &self.files,
       sources: &self.sources,
+      named: &self.named,
       settings: &self.settings,
     }
   }

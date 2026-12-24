@@ -31,6 +31,9 @@ pub(crate) struct Settings {
   pub runner: Runner,
   /// The files that no test reads.
   pub ignore: Patterns,
+  /// The files that any test can read, although no source file names them.
+  /// They count when `ignore` names them too.
+  pub watch: Patterns,
   /// The files that only some tests read.
   pub files: Vec<FileRule>,
   /// Groups of tests that must run on one machine.
@@ -44,6 +47,7 @@ impl Default for Settings {
     Self {
       runner: Runner::default(),
       ignore: Patterns::new(ignored).expect("the default patterns are valid"),
+      watch: Patterns::default(),
       files: Vec::new(),
       together: Vec::new(),
     }

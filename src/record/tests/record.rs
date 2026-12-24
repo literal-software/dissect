@@ -1,6 +1,6 @@
 use super::*;
 use crate::fingerprint::{Definition, Role, Summary, reference_of};
-use crate::project::{Dependencies, Settings};
+use crate::project::{Dependencies, Named, Settings};
 
 fn index() -> Index {
   let definition = |symbol: &str| Definition {
@@ -36,6 +36,7 @@ fn updated(record: &mut Record, known: &[&str], traces: Vec<Trace>) {
     index: &index,
     files: &files,
     sources: &sources,
+    named: &Named::default(),
     settings: &settings,
   };
 

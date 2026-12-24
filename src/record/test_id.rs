@@ -27,6 +27,12 @@ impl TestId {
     }
   }
 
+  /// The package that the program belongs to.
+  pub fn package(&self) -> &str {
+    let program = self.program.as_str();
+    program.split_once("::").map_or(program, |it| it.0)
+  }
+
   /// All tests of a program.
   pub fn whole(program: &str) -> Self {
     Self::new(program, WHOLE_PROGRAM)

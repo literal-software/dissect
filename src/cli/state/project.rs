@@ -9,7 +9,9 @@ use crate::cli::arguments::Common;
 use crate::compile::build;
 use crate::execute::Execution;
 use crate::fingerprint::Digest;
-use crate::project::{Dependencies, Environment, Files, Runner, Workspace};
+use crate::project::{
+  Dependencies, Environment, Files, Named, Runner, Workspace,
+};
 use crate::record::Record;
 
 /// A project and its record, before a build.
@@ -62,12 +64,14 @@ impl Project {
     let tests = self.execution(&[]).list(&build.programs)?;
     let settings = &self.workspace.settings;
     let relevant = self.files.relevant(settings, &build.sources);
+    let named = Named::read(&self.workspace, &build.sources)?;
 
     Ok(Analysis {
       project: self,
       build,
       tests,
       relevant,
+      named,
     })
   }
 
