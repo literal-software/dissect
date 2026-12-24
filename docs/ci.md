@@ -22,8 +22,15 @@ jobs:
 
 The nightly run selects every test, as a check on the records.
 
-The check `tests / Tests` has the same name for any number of jobs, so a
-branch rule can require it.
+The run shows these checks:
+
+- **`tests / Plan`**: compiles the tests and selects those that the change
+  affects.
+- **`tests / Run (1)`**: one check for each job. When no test is affected,
+  it is skipped.
+- **`tests / Save`**: saves the results for the next run, and fails when a test
+  failed or did not run. Its name is the same for any number of jobs, so a
+  branch rule can require it.
 
 | Input | Meaning | Default |
 | --- | --- | --- |
@@ -41,6 +48,7 @@ own jobs:
 ```yaml
 jobs:
   plan:
+    name: Plan
     runs-on: ubuntu-latest
     outputs:
       chunks: ${{ steps.plan.outputs.chunks }}
@@ -52,6 +60,7 @@ jobs:
           options: --workspace
 
   run:
+    name: Run
     needs: plan
     if: needs.plan.outputs.chunks != '[]'
     runs-on: ubuntu-latest
@@ -74,6 +83,7 @@ jobs:
           DATABASE_URL: postgres://postgres:postgres@localhost/postgres
 
   tests:
+    name: Save
     needs: [plan, run]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
