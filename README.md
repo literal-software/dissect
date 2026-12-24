@@ -99,7 +99,7 @@ Both leave out doc tests. Run them with `cargo test --doc`.
 ## CI
 
 One job builds the tests, selects them and splits them over a few machines. A
-small change needs one machine, or none.
+small change needs only that job.
 
 ### One workflow
 
