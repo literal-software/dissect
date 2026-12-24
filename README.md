@@ -22,7 +22,7 @@ It uses stable Rust, 1.88 or newer.
 ## Start
 
 ```bash
-cargo install --locked --git https://github.com/siavava/dissect
+cargo install --locked --git https://github.com/literal-software/dissect
 cargo install --locked cargo-nextest
 cargo dissect run
 ```
@@ -102,7 +102,7 @@ small change needs one machine, or none.
 ```yaml
 jobs:
   tests:
-    uses: siavava/dissect/.github/workflows/test.yml@v0
+    uses: literal-software/dissect/.github/workflows/test.yml@v0
 ```
 
 [docs/ci.md](docs/ci.md) shows the workflow for a project whose tests need a

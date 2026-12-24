@@ -14,7 +14,7 @@ on:
 
 jobs:
   tests:
-    uses: siavava/dissect/.github/workflows/test.yml@v0
+    uses: literal-software/dissect/.github/workflows/test.yml@v0
     with:
       options: --workspace --all-features
       all: ${{ github.event_name == 'schedule' }}
@@ -47,7 +47,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - id: plan
-        uses: siavava/dissect/actions/plan@v0
+        uses: literal-software/dissect/actions/plan@v0
         with:
           options: --workspace
 
@@ -67,7 +67,7 @@ jobs:
         ports: ["5432:5432"]
     steps:
       - uses: actions/checkout@v7
-      - uses: siavava/dissect/actions/run@v0
+      - uses: literal-software/dissect/actions/run@v0
         with:
           chunk: ${{ matrix.chunk }}
         env:
@@ -79,7 +79,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: siavava/dissect/actions/merge@v0
+      - uses: literal-software/dissect/actions/merge@v0
 ```
 
 - **`plan`** restores the record from the cache, compiles the tests once and

@@ -2,7 +2,7 @@
 #
 #   jobs:
 #     tests:
-#       uses: siavava/dissect/.github/workflows/test.yml@v0
+#       uses: literal-software/dissect/.github/workflows/test.yml@v0
 #
 # A project whose tests need a database or keys builds its own jobs from the
 # three actions instead. See docs/ci.md.
@@ -44,7 +44,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - id: plan
-        uses: siavava/dissect/actions/plan@v0
+        uses: literal-software/dissect/actions/plan@v0
         with:
           options: ${{ inputs.options }}
           target-time: ${{ inputs.target-time }}
@@ -62,7 +62,7 @@ jobs:
         chunk: ${{ fromJSON(needs.plan.outputs.chunks) }}
     steps:
       - uses: actions/checkout@v7
-      - uses: siavava/dissect/actions/run@v0
+      - uses: literal-software/dissect/actions/run@v0
         with:
           chunk: ${{ matrix.chunk }}
 
@@ -75,4 +75,4 @@ jobs:
     runs-on: ${{ inputs.runs-on }}
     steps:
       - uses: actions/checkout@v7
-      - uses: siavava/dissect/actions/merge@v0
+      - uses: literal-software/dissect/actions/merge@v0
