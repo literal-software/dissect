@@ -159,8 +159,9 @@ pub struct MergeOptions {
   #[arg(long, value_name = "FOLDER", default_value = "dissect-plan")]
   pub plan: PathBuf,
 
-  #[command(flatten)]
-  pub common: Common,
+  /// The file with the records of the tests
+  #[arg(long, value_name = "FILE", env = "CARGO_DISSECT_RECORD_FILE")]
+  pub record_file: Option<PathBuf>,
 }
 
 /// Reads a time such as `90s`, `2m` or `1h`.

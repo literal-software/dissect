@@ -81,9 +81,15 @@ impl Workspace {
     self.metadata.target_directory.as_std_path()
   }
 
-  /// The target folder of the instrumented build.
+  /// The folder with all data for this set of build options.
+  pub fn data_folder(&self) -> &Path {
+    &self.folder
+  }
+
+  /// The target folder of the instrumented build. Its name is the one that
+  /// a nextest archive uses.
   pub fn build_folder(&self) -> PathBuf {
-    self.folder.join("build")
+    self.folder.join("target")
   }
 
   /// The folder with one summary for each compiled crate.

@@ -9,7 +9,7 @@ use std::process::ExitCode;
 use anyhow::{Context, Result, ensure};
 
 use crate::cli::analysis::Project;
-use crate::cli::arguments::{MergeOptions, PlanOptions, RunOptions};
+use crate::cli::arguments::{Common, MergeOptions, PlanOptions, RunOptions};
 use crate::compile::wrapper::exit_code;
 use crate::execute::{Execution, archive, run_archive};
 use crate::plan::{Bundle, Limits, split};
@@ -69,8 +69,8 @@ pub fn chunk(options: &RunOptions) -> Result<ExitCode> {
 
   let bundle = Bundle::read(folder)?;
   let execution = Execution {
-    workspace: &Workspace::find(&options.common.build)?,
-    options: &options.common.build,
+    workspace: &Workspace::find(&bundle.options)?,
+    options: &bundle.options,
     runner: Runner::Nextest,
     include_ignored: bundle.include_ignored,
     arguments: &options.arguments,
@@ -88,7 +88,12 @@ pub fn chunk(options: &RunOptions) -> Result<ExitCode> {
 /// Merges the results of all parts into the record.
 pub fn merge(options: &MergeOptions) -> Result<ExitCode> {
   let bundle = Bundle::read(&options.plan)?;
-  let mut project = Project::open(&options.common)?;
+  let mut project = Project::open(&Common {
+    build: bundle.options.clone(),
+    runner: Some(Runner::Nextest),
+    include_ignored: bundle.include_ignored,
+    record_file: options.record_file.clone(),
+  })?;
   let traces = read_results(options, &bundle)?;
   let verdict = Verdict::of(&bundle, &traces);
 

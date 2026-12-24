@@ -18,16 +18,20 @@ fn run_part(project: &Project, number: usize) -> bool {
 fn the_parts_of_a_plan_make_one_record() {
   let project = Project::new();
   project.succeed(&["status"]);
-  project.succeed(&PLAN);
+  project.succeed(&[&PLAN[..], &["--workspace"]].concat());
 
   let plan = fs::read(project.path("dissect-plan/plan.json")).unwrap();
   let plan: Value = serde_json::from_slice(&plan).unwrap();
   assert_eq!(plan["selected"], 18);
   assert_eq!(plan["chunks"].as_array().unwrap().len(), 3);
 
+  // The other machines have only the project and the plan.
+  fs::remove_dir_all(project.path("target")).unwrap();
   assert!((1..=3).all(|number| run_part(&project, number)));
   project.succeed(&["merge"]);
-  assert!(project.succeed(&["run"]).starts_with("Nothing changed."));
+
+  let text = project.succeed(&["run", "--workspace"]);
+  assert!(text.starts_with("Nothing changed."), "{text}");
 }
 
 #[test]

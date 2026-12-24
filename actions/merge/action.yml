@@ -7,9 +7,6 @@ inputs:
   name:
     description: The name that the plan has
     default: default
-  options:
-    description: The options that the plan has
-    default: ""
   working-directory:
     description: The folder of the Cargo workspace
     default: .
@@ -36,14 +33,11 @@ runs:
 
     - shell: bash
       working-directory: ${{ inputs.working-directory }}
-      env:
-        OPTIONS: ${{ inputs.options }}
       run: |
         # An artifact does not keep the permission to run a file.
         chmod +x dissect-plan/cargo-dissect
 
-        # shellcheck disable=SC2086 # The options are several words.
-        dissect-plan/cargo-dissect dissect merge $OPTIONS --record-file dissect-record
+        dissect-plan/cargo-dissect dissect merge --record-file dissect-record
 
     # A failed test must not lose the results of the others.
     - if: ${{ !cancelled() }}

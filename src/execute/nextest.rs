@@ -69,6 +69,9 @@ pub fn archive(execution: Execution<'_>, file: &Path) -> Result<()> {
 
 /// Runs the selected tests of an archive.
 ///
+/// The archive goes to the place where the tests were compiled. Some tests
+/// contain paths from there, such as that of the program that they start.
+///
 /// # Errors
 ///
 /// Returns an error when nextest cannot start.
@@ -78,12 +81,16 @@ pub fn run_archive(
   selected: &BTreeSet<TestId>,
 ) -> Result<Finished> {
   ensure_installed()?;
+  std::fs::create_dir_all(execution.workspace.data_folder())?;
 
   let mut command = nextest("run");
   command
     .current_dir(&execution.workspace.root)
     .arg("--archive-file")
     .arg(std::path::absolute(file)?)
+    .arg("--extract-to")
+    .arg(execution.workspace.data_folder())
+    .arg("--extract-overwrite")
     .arg("--workspace-remap")
     .arg(&execution.workspace.root);
   finish(command, execution, selected)

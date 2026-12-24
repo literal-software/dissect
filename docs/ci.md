@@ -80,8 +80,6 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: siavava/dissect/actions/merge@v0
-        with:
-          options: --workspace
 ```
 
 - **`plan`** restores the record from the cache, compiles the tests once and

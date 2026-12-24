@@ -1,11 +1,12 @@
 //! The Cargo options that select what is built.
 
 use clap::Args;
+use serde::{Deserialize, Serialize};
 
 use crate::fingerprint::{Digest, Hasher};
 
 /// The Cargo options that select packages, features and a profile.
-#[derive(Debug, Clone, Default, PartialEq, Args)]
+#[derive(Debug, Clone, Default, PartialEq, Args, Serialize, Deserialize)]
 #[command(next_help_heading = "Build options")]
 pub struct BuildOptions {
   /// Test only this package

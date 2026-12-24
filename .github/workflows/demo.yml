@@ -65,4 +65,3 @@ jobs:
       - uses: ./actions/merge
         with:
           working-directory: demo
-          options: --workspace --locked

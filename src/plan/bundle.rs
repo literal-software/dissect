@@ -9,13 +9,15 @@ use serde::{Deserialize, Serialize};
 
 use super::{Chunk, Document};
 use crate::fingerprint::Index;
-use crate::project::{Environment, Files, Settings};
+use crate::project::{BuildOptions, Environment, Files, Settings};
 use crate::record::{Snapshot, TestId};
 use crate::storage;
 
 /// Everything that a run and a merge need to know about the build.
 #[derive(Serialize, Deserialize)]
 pub struct Bundle {
+  /// The options of the build.
+  pub options: BuildOptions,
   /// The compiler and the build settings.
   pub environment: Environment,
   /// The compiled functions.
