@@ -1,0 +1,12 @@
+diff --git a/crates/billing/src/invoice.rs b/crates/billing/src/invoice.rs
+index d759a6a..28335dd 100644
+--- a/crates/billing/src/invoice.rs
++++ b/crates/billing/src/invoice.rs
+@@ -7,6 +7,7 @@ use crate::{discount, tax};
+ /// One position of an invoice.
+ #[derive(Debug, Clone, PartialEq, Serialize)]
+ pub struct Line {
++  #[serde(rename = "name")]
+   pub label: String,
+   pub quantity: u32,
+   pub price: Amount,

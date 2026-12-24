@@ -1,0 +1,13 @@
+diff --git a/crates/money/src/amount.rs b/crates/money/src/amount.rs
+index 87a6889..0dff7c7 100644
+--- a/crates/money/src/amount.rs
++++ b/crates/money/src/amount.rs
+@@ -31,7 +31,7 @@ impl Amount {
+   /// A share in basis points. Half a unit rounds away from zero.
+   pub fn share(self, points: i64) -> Self {
+     let product = self.units * points;
+-    let half = WHOLE / 2 * product.signum();
++    let half = WHOLE / 2;
+     Self::new((product + half) / WHOLE, self.currency)
+   }
+ 

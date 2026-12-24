@@ -1,0 +1,13 @@
+diff --git a/crates/billing/src/terms.rs b/crates/billing/src/terms.rs
+index 71ebbfc..e57b31a 100644
+--- a/crates/billing/src/terms.rs
++++ b/crates/billing/src/terms.rs
+@@ -2,7 +2,7 @@ use calendar::{Date, add_business_days, is_business_day};
+ use money::Amount;
+ 
+ /// The number of days until an invoice is due.
+-pub const PAYMENT_DAYS: u32 = 30;
++pub const PAYMENT_DAYS: u32 = 14;
+ 
+ /// The interest for each month, in basis points.
+ const INTEREST: i64 = 75;

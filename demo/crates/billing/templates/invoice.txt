@@ -1,0 +1,5 @@
+Invoice {number}
+{customer}
+
+Issued {issued}, due {due}
+Total {total}

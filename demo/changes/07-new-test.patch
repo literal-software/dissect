@@ -1,0 +1,12 @@
+diff --git a/crates/billing/tests/totals.rs b/crates/billing/tests/totals.rs
+index bd88e37..289bf05 100644
+--- a/crates/billing/tests/totals.rs
++++ b/crates/billing/tests/totals.rs
+@@ -44,6 +44,7 @@ cases! {
+   two_lines_subtotal: invoice("FR", &[1000, 2050]).subtotal().units => 3050;
+   two_lines_discount: invoice("FR", &[1000, 2050]).discount().units => 0;
+   two_lines_tax: invoice("FR", &[1000, 2050]).tax().units => 610;
++  three_lines_total: invoice("DE", &[100, 200, 300]).total().units => 714;
+   two_lines_total: invoice("FR", &[1000, 2050]).total().units => 3660;
+   small_discount_subtotal: invoice("IT", &[60000]).subtotal().units => 60000;
+   small_discount_discount: invoice("IT", &[60000]).discount().units => 1200;

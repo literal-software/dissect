@@ -1,0 +1,13 @@
+diff --git a/crates/billing/src/export.rs b/crates/billing/src/export.rs
+index 219daa7..5ddeaec 100644
+--- a/crates/billing/src/export.rs
++++ b/crates/billing/src/export.rs
+@@ -28,7 +28,7 @@ pub fn to_csv(invoice: &Invoice) -> String {
+ 
+ /// Quotes a field that a comma or a quote would break.
+ pub fn quoted(field: &str) -> String {
+-  if field.contains([',', '"', '\n']) {
++  if field.contains([',', ';', '"', '\n']) {
+     format!("\"{}\"", field.replace('"', "\"\""))
+   } else {
+     field.to_owned()

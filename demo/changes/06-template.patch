@@ -1,0 +1,10 @@
+diff --git a/crates/billing/templates/invoice.txt b/crates/billing/templates/invoice.txt
+index c26e9e9..05e9eb3 100644
+--- a/crates/billing/templates/invoice.txt
++++ b/crates/billing/templates/invoice.txt
+@@ -2,4 +2,4 @@ Invoice {number}
+ {customer}
+ 
+ Issued {issued}, due {due}
+-Total {total}
++To pay: {total}

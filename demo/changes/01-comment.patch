@@ -1,0 +1,13 @@
+diff --git a/crates/money/src/currency.rs b/crates/money/src/currency.rs
+index 69ad3c8..b6d27be 100644
+--- a/crates/money/src/currency.rs
++++ b/crates/money/src/currency.rs
+@@ -10,7 +10,7 @@ pub enum Currency {
+ }
+ 
+ impl Currency {
+-  /// The number of digits after the decimal point.
++  /// How many digits there are after the decimal point.
+   pub fn digits(self) -> usize {
+     match self {
+       Self::Jpy => 0,

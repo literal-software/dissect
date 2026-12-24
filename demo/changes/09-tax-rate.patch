@@ -1,0 +1,13 @@
+diff --git a/crates/billing/src/tax.rs b/crates/billing/src/tax.rs
+index 9d51460..6a8a65d 100644
+--- a/crates/billing/src/tax.rs
++++ b/crates/billing/src/tax.rs
+@@ -1,7 +1,7 @@
+ /// The tax rate of a country in basis points.
+ pub fn points(country: &str) -> i64 {
+   match country {
+-    "DE" => 1_900,
++    "DE" => 1_600,
+     "FR" | "AT" => 2_000,
+     "ES" | "NL" => 2_100,
+     "IT" => 2_200,
