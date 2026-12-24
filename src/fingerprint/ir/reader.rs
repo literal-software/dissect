@@ -93,5 +93,5 @@ fn assembly_definition(text: &Hasher) -> Definition {
 }
 
 #[cfg(test)]
-#[path = "reader_tests.rs"]
+#[path = "tests/reader.rs"]
 mod tests;

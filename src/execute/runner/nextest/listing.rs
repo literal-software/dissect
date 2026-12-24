@@ -64,5 +64,5 @@ impl TestCase {
 }
 
 #[cfg(test)]
-#[path = "listing_tests.rs"]
+#[path = "tests/listing.rs"]
 mod tests;

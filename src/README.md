@@ -1,7 +1,7 @@
 # Source
 
 The code of `cargo-dissect`. Each folder is one module. The unit tests of
-`name.rs` are in `name_tests.rs`, and those of a `mod.rs` have the name of its
+`name.rs` are in `tests/name.rs`. Those of a `mod.rs` have the name of its
 folder.
 
 - [`main.rs`](main.rs): the program
@@ -19,3 +19,4 @@ folder.
 - [`report/`](report/): writes the results for people and scripts
 - [`process.rs`](process.rs): exit codes of started programs
 - [`storage.rs`](storage.rs): compressed files with typed content
+- [`tests/`](tests/): the unit tests, by the name of the tested file

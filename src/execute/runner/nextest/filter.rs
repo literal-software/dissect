@@ -105,5 +105,5 @@ fn escaped(name: &str) -> String {
 }
 
 #[cfg(test)]
-#[path = "filter_tests.rs"]
+#[path = "tests/filter.rs"]
 mod tests;

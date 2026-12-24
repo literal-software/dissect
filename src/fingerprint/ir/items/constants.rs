@@ -139,5 +139,5 @@ fn is_declaration(value: &str) -> bool {
 }
 
 #[cfg(test)]
-#[path = "constants_tests.rs"]
+#[path = "tests/constants.rs"]
 mod tests;

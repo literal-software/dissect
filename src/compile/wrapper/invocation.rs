@@ -80,5 +80,5 @@ impl Invocation {
 }
 
 #[cfg(test)]
-#[path = "invocation_tests.rs"]
+#[path = "tests/invocation.rs"]
 mod tests;

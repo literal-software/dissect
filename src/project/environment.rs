@@ -146,5 +146,5 @@ fn folder_digest(folder: &Path) -> Result<Digest> {
 }
 
 #[cfg(test)]
-#[path = "environment_tests.rs"]
+#[path = "tests/environment.rs"]
 mod tests;

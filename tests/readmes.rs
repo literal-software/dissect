@@ -22,6 +22,10 @@ fn each_readme_names_every_file_of_its_folder() {
   assert!(missing.is_empty(), "not in a README: {missing:#?}");
 }
 
+fn source() -> PathBuf {
+  Path::new(env!("CARGO_MANIFEST_DIR")).join("src")
+}
+
 fn check(folder: &Path, missing: &mut Vec<PathBuf>) {
   let readme = fs::read_to_string(folder.join("README.md"))
     .unwrap_or_else(|_| panic!("{} has no README", folder.display()));
@@ -32,12 +36,14 @@ fn check(folder: &Path, missing: &mut Vec<PathBuf>) {
     let is_named = readme.contains(&format!("]({name})"))
       || readme.contains(&format!("]({name}/)"));
 
-    // The README of `src` explains the names of the unit tests.
-    if !is_named && name != "README.md" && !name.ends_with("_tests.rs") {
+    if !is_named && name != "README.md" {
       missing.push(path.clone());
     }
 
-    if path.is_dir() {
+    // The files in a folder of unit tests have the names of the tested files.
+    let has_readme = !(name == "tests" && folder.starts_with(source()));
+
+    if path.is_dir() && has_readme {
       check(&path, missing);
     }
   }

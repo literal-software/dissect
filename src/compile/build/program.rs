@@ -43,5 +43,5 @@ fn program_id(package: &str, kind: &TargetKind, target: &str) -> String {
 }
 
 #[cfg(test)]
-#[path = "program_tests.rs"]
+#[path = "tests/program.rs"]
 mod tests;

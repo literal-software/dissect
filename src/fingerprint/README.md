@@ -9,3 +9,4 @@ the function can differ.
 - [`summary.rs`](summary.rs): the types that `ir` gives to `index`
 - [`digest.rs`](digest.rs): the hash
 - [`symbol.rs`](symbol.rs): mangled names
+- [`tests/`](tests/): the unit tests, by the name of the tested file

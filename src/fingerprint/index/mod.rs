@@ -138,5 +138,5 @@ pub(crate) fn reference_of(symbol: &str) -> u64 {
 }
 
 #[cfg(test)]
-#[path = "index_tests.rs"]
+#[path = "tests/index.rs"]
 mod tests;

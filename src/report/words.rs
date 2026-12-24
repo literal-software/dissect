@@ -85,5 +85,5 @@ pub(crate) fn count(number: usize, noun: &str) -> String {
 }
 
 #[cfg(test)]
-#[path = "words_tests.rs"]
+#[path = "tests/words.rs"]
 mod tests;

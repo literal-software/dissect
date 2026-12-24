@@ -55,5 +55,5 @@ fn has_run(
 }
 
 #[cfg(test)]
-#[path = "raw_tests.rs"]
+#[path = "tests/raw.rs"]
 mod tests;

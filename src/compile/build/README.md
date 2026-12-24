@@ -8,3 +8,4 @@ Starts Cargo and collects the result.
 - [`program.rs`](program.rs): the test programs
 - [`native.rs`](native.rs): libraries that build scripts compile, for example
   from C
+- [`tests/`](tests/): the unit tests, by the name of the tested file

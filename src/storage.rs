@@ -54,5 +54,5 @@ pub(crate) fn read<T: DeserializeOwned>(path: &Path) -> Result<T> {
 }
 
 #[cfg(test)]
-#[path = "storage_tests.rs"]
+#[path = "tests/storage.rs"]
 mod tests;

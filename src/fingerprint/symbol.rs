@@ -89,5 +89,5 @@ fn marker_end(symbol: &[u8], start: usize) -> Option<usize> {
 }
 
 #[cfg(test)]
-#[path = "symbol_tests.rs"]
+#[path = "tests/symbol.rs"]
 mod tests;

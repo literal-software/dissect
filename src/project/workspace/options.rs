@@ -102,5 +102,5 @@ impl BuildOptions {
 }
 
 #[cfg(test)]
-#[path = "options_tests.rs"]
+#[path = "tests/options.rs"]
 mod tests;

@@ -6,3 +6,4 @@ Runs in place of rustc for each workspace crate.
 - [`invocation.rs`](invocation.rs): reads the command line of rustc
 - [`dependencies.rs`](dependencies.rs): reads the list of source files that
   rustc writes
+- [`tests/`](tests/): the unit tests, by the name of the tested file

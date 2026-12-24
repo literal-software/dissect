@@ -48,5 +48,5 @@ pub(super) enum Command {
 }
 
 #[cfg(test)]
-#[path = "arguments_tests.rs"]
+#[path = "tests/arguments.rs"]
 mod tests;

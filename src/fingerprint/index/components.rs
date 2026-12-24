@@ -101,5 +101,5 @@ impl<'a> Search<'a> {
 }
 
 #[cfg(test)]
-#[path = "components_tests.rs"]
+#[path = "tests/components.rs"]
 mod tests;

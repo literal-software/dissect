@@ -95,5 +95,5 @@ fn settings_in(metadata: &Value) -> Option<&Value> {
 }
 
 #[cfg(test)]
-#[path = "settings_tests.rs"]
+#[path = "tests/settings.rs"]
 mod tests;

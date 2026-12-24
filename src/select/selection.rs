@@ -97,5 +97,5 @@ fn changed_functions(changes: &Changes, passed: &Passed) -> Vec<Reason> {
 }
 
 #[cfg(test)]
-#[path = "selection_tests.rs"]
+#[path = "tests/selection.rs"]
 mod tests;

@@ -125,5 +125,5 @@ fn is_ignored(settings: &Settings, path: &str) -> bool {
 }
 
 #[cfg(test)]
-#[path = "files_tests.rs"]
+#[path = "tests/files.rs"]
 mod tests;

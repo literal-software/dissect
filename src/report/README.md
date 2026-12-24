@@ -7,3 +7,4 @@ Writes decisions for people and for scripts.
 - [`explanation.rs`](explanation.rs): the decision for one test
 - [`json.rs`](json.rs): all decisions as JSON
 - [`words.rs`](words.rs): a reason in words
+- [`tests/`](tests/): the unit tests, by the name of the tested file

@@ -104,5 +104,5 @@ fn starts_with_digit(bytes: &[u8]) -> bool {
 }
 
 #[cfg(test)]
-#[path = "tokens_tests.rs"]
+#[path = "tests/tokens.rs"]
 mod tests;

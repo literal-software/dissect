@@ -19,5 +19,5 @@ pub(super) fn sources(dependency_file: &str, folder: &Path) -> Vec<String> {
 }
 
 #[cfg(test)]
-#[path = "dependencies_tests.rs"]
+#[path = "tests/dependencies.rs"]
 mod tests;

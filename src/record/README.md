@@ -10,3 +10,4 @@ What is known about each test: the functions that it ran when it last passed.
 - [`trace.rs`](trace.rs): what one run of a test left behind
 - [`test_id.rs`](test_id.rs): the name of a test
 - [`stored.rs`](stored.rs): the form in a file
+- [`tests/`](tests/): the unit tests, by the name of the tested file

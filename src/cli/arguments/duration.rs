@@ -23,5 +23,5 @@ pub(super) fn duration(text: &str) -> Result<Duration> {
 }
 
 #[cfg(test)]
-#[path = "duration_tests.rs"]
+#[path = "tests/duration.rs"]
 mod tests;

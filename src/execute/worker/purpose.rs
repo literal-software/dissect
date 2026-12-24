@@ -58,5 +58,5 @@ fn exact_name(arguments: &[OsString]) -> Option<String> {
 }
 
 #[cfg(test)]
-#[path = "purpose_tests.rs"]
+#[path = "tests/purpose.rs"]
 mod tests;

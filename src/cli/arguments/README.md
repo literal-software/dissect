@@ -9,3 +9,4 @@ text.
 - [`inspect.rs`](inspect.rs): `status` and `explain`
 - [`split.rs`](split.rs): `plan` and `merge`
 - [`duration.rs`](duration.rs): reads a time such as `2m`
+- [`tests/`](tests/): the unit tests, by the name of the tested file

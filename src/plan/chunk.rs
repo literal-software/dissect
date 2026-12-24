@@ -125,5 +125,5 @@ fn groups(
 }
 
 #[cfg(test)]
-#[path = "chunk_tests.rs"]
+#[path = "tests/chunk.rs"]
 mod tests;

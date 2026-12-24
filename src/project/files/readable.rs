@@ -65,5 +65,5 @@ impl<'a> Readable<'a> {
 }
 
 #[cfg(test)]
-#[path = "readable_tests.rs"]
+#[path = "tests/readable.rs"]
 mod tests;

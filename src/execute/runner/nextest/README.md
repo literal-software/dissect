@@ -7,3 +7,4 @@ Lists and runs the tests with cargo-nextest.
 - [`filter.rs`](filter.rs): writes the filter expressions for a selection
 - [`archive.rs`](archive.rs): packs the compiled tests and runs them on another
   machine
+- [`tests/`](tests/): the unit tests, by the name of the tested file
