@@ -99,14 +99,65 @@ Both leave out doc tests. Run them with `cargo test --doc`.
 One job builds the tests, selects them and splits them over a few machines. A
 small change needs one machine, or none.
 
+The ready-made workflow has all the jobs:
+
 ```yaml
 jobs:
   tests:
     uses: literal-software/dissect/.github/workflows/test.yml@v0
 ```
 
-[docs/ci.md](docs/ci.md) shows the workflow for a project whose tests need a
-database or keys, and the commands for other CI systems.
+A project whose tests need a database, keys or other steps calls the three
+actions in its own jobs:
+
+```yaml
+jobs:
+  plan:
+    name: Plan
+    runs-on: ubuntu-latest
+    outputs:
+      chunks: ${{ steps.plan.outputs.chunks }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: plan
+        uses: literal-software/dissect/actions/plan@v0
+        with:
+          options: --workspace
+
+  run:
+    name: Run
+    needs: plan
+    if: needs.plan.outputs.chunks != '[]'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        chunk: ${{ fromJSON(needs.plan.outputs.chunks) }}
+    steps:
+      - uses: actions/checkout@v7
+      # Start a database or set the keys here.
+      - uses: literal-software/dissect/actions/run@v0
+        with:
+          chunk: ${{ matrix.chunk }}
+
+  save:
+    name: Save
+    needs: [plan, run]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: literal-software/dissect/actions/merge@v0
+```
+
+| Action | What it does |
+| --- | --- |
+| `actions/plan` | Compiles the tests and selects those that the change affects |
+| `actions/run` | Runs one part of the plan, without a compiler |
+| `actions/merge` | Saves the results for the next run, and fails when a test failed |
+
+[docs/ci.md](docs/ci.md) has the inputs, an example with a database, and the
+commands for other CI systems.
 
 ## Limits
 
