@@ -135,6 +135,12 @@ fn a_field_in_derived_code_selects_the_tests_that_print_it() {
 }
 
 #[test]
+fn a_module_that_is_left_out_selects_nothing() {
+  // On Windows, the module is compiled, and no function uses it.
+  check("shop/src/windows.rs", "\\r\\n", "\\n", &[]);
+}
+
+#[test]
 fn a_manifest_selects_everything() {
   let project = Project::recorded();
   project.edit("shop/Cargo.toml", "0.1.0", "0.1.1");

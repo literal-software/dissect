@@ -1,6 +1,7 @@
 //! Builds the tests and joins the summaries of all crates.
 
 mod cargo;
+mod modules;
 mod native;
 mod program;
 mod setup;
@@ -16,6 +17,7 @@ use super::summaries;
 use crate::fingerprint::Index;
 use crate::project::{BuildOptions, Environment, Workspace};
 use cargo::compile;
+use modules::add_left_out;
 use setup::prepare;
 
 /// The test programs of the workspace and the functions in them.
@@ -24,7 +26,8 @@ pub(crate) struct Build {
   pub programs: Vec<Program>,
   /// The compiled functions.
   pub index: Index,
-  /// The source files of the workspace crates.
+  /// The source files of the workspace crates, with the modules that this
+  /// build leaves out.
   pub sources: HashSet<String>,
 }
 
@@ -44,10 +47,11 @@ pub(crate) fn build(
   let mut summaries = summaries::read_all(&workspace.summary_folder())?;
 
   // The index needs only the definitions.
-  let sources = summaries
+  let mut sources = summaries
     .iter_mut()
     .flat_map(|it| it.sources.drain(..))
     .collect();
+  add_left_out(&mut sources, &workspace.root);
   summaries.push(output.native_code);
 
   Ok(Build {
