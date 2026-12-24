@@ -91,7 +91,8 @@ impl Project {
     failing
   }
 
-  fn selected_by(&self, options: &[&str]) -> BTreeSet<String> {
+  /// The tests that a run with these options would select.
+  pub fn selected_by(&self, options: &[&str]) -> BTreeSet<String> {
     let text = self.succeed(&[&["status", "--json"], options].concat());
     let status: Value = serde_json::from_str(&text).unwrap();
     let tests = status["tests"].as_array().unwrap();
