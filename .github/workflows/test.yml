@@ -34,6 +34,9 @@ on:
 
 permissions:
   contents: read
+  # To find the record of a merged pull request.
+  actions: read
+  pull-requests: read
 
 jobs:
   plan:
@@ -52,7 +55,7 @@ jobs:
           all: ${{ inputs.all }}
 
   run:
-    name: Part
+    name: Run
     needs: plan
     if: needs.plan.outputs.chunks != '[]'
     runs-on: ${{ inputs.runs-on }}
@@ -69,7 +72,7 @@ jobs:
   # The name stays the same for any number of parts, so a branch rule can
   # require this check.
   merge:
-    name: Tests
+    name: Save
     needs: [plan, run]
     if: ${{ !cancelled() }}
     runs-on: ${{ inputs.runs-on }}

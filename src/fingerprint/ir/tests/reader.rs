@@ -71,6 +71,14 @@ fn moved_code_keeps_its_digest() {
 }
 
 #[test]
+fn the_linkage_has_no_effect() {
+  let moved = MODULE.replace("define internal", "define hidden");
+  let show = "_RNvC3app4show";
+
+  assert_eq!(digest_of(MODULE, show), digest_of(&moved, show));
+}
+
+#[test]
 fn another_hash_of_the_crate_has_no_effect() {
   let build = |hash: &str| {
     let text = MODULE.replace("C3app", &format!("Cs{hash}_3app"));

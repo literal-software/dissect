@@ -1,4 +1,4 @@
-name: Run a part of the tests
+name: Run
 description: Runs one part of a plan, without compiling the tests again
 
 inputs:

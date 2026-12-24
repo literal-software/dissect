@@ -135,6 +135,12 @@ fn a_field_in_derived_code_selects_the_tests_that_print_it() {
 }
 
 #[test]
+fn a_module_that_is_left_out_selects_nothing() {
+  // On Windows, the module is compiled, and no function uses it.
+  check("shop/src/windows.rs", "\\r\\n", "\\n", &[]);
+}
+
+#[test]
 fn a_dependency_selects_the_tests_that_call_it() {
   check(
     "units/src/lib.rs",

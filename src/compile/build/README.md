@@ -5,6 +5,7 @@ Starts Cargo and collects the result.
 - [`mod.rs`](mod.rs): builds the tests and joins the summaries
 - [`setup.rs`](setup.rs): the variables of the build, and when to clean it
 - [`cargo.rs`](cargo.rs): runs Cargo and reads its messages
+- [`modules.rs`](modules.rs): finds the modules that the build leaves out
 - [`program.rs`](program.rs): the test programs
 - [`native.rs`](native.rs): libraries that build scripts compile, for example
   from C

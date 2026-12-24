@@ -67,6 +67,11 @@ impl<'a> Words<'a> {
   }
 }
 
+/// The line for a project whose tests all passed on this state.
+pub(crate) fn up_to_date(tests: usize) -> String {
+  format!("Nothing changed. {} up to date", count(tests, "test"))
+}
+
 /// A number and its noun, such as `1 test` or `4,605 tests`.
 pub(crate) fn count(number: usize, noun: &str) -> String {
   let digits = number.to_string();

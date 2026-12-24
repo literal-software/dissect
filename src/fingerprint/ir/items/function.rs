@@ -2,7 +2,7 @@
 
 use super::constants::Constants;
 use super::content::ContentWriter;
-use crate::fingerprint::ir::tokens::name_at_start;
+use crate::fingerprint::ir::tokens::{name_at_start, without_linkage};
 use crate::fingerprint::{Definition, Role};
 
 /// The entry point that the compiler writes for a test program. It refers to
@@ -32,7 +32,8 @@ impl OpenFunction {
       content: ContentWriter::default(),
     };
 
-    function.content.line(line, constants);
+    let signature = without_linkage(line.trim_start_matches("define "));
+    function.content.line(signature, constants);
     Some(function)
   }
 

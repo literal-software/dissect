@@ -12,6 +12,11 @@ on:
   schedule:
     - cron: "0 3 * * *"
 
+permissions:
+  contents: read
+  actions: read
+  pull-requests: read
+
 jobs:
   tests:
     uses: literal-software/dissect/.github/workflows/test.yml@v0
@@ -22,8 +27,15 @@ jobs:
 
 The nightly run selects every test, as a check on the records.
 
-The check `tests / Tests` has the same name for any number of jobs, so a
-branch rule can require it.
+The run shows these checks:
+
+- **`tests / Plan`**: compiles the tests and selects those that the change
+  affects.
+- **`tests / Run (1)`**: one check for each job. When no test is affected,
+  it is skipped.
+- **`tests / Save`**: saves the results for the next run, and fails when a test
+  failed or did not run. Its name is the same for any number of jobs, so a
+  branch rule can require it.
 
 | Input | Meaning | Default |
 | --- | --- | --- |
@@ -33,14 +45,15 @@ branch rule can require it.
 | `all` | Run every test | `false` |
 | `runs-on` | The runner of every job | `ubuntu-latest` |
 
-## Your own jobs
+## Your own jobs (optional)
 
-A project whose tests need a service or a key uses the three actions in its
-own jobs:
+The ready-made workflow is enough for most projects. Use the three actions in
+place of it when the tests need a service or a key:
 
 ```yaml
 jobs:
   plan:
+    name: Plan
     runs-on: ubuntu-latest
     outputs:
       chunks: ${{ steps.plan.outputs.chunks }}
@@ -52,6 +65,7 @@ jobs:
           options: --workspace
 
   run:
+    name: Run
     needs: plan
     if: needs.plan.outputs.chunks != '[]'
     runs-on: ubuntu-latest
@@ -74,6 +88,7 @@ jobs:
           DATABASE_URL: postgres://postgres:postgres@localhost/postgres
 
   tests:
+    name: Save
     needs: [plan, run]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
@@ -89,11 +104,32 @@ jobs:
 - **`merge`** saves the results of all parts, also when a test failed. It fails
   when a test failed or did not run.
 
+Only `plan` uses the dependencies of the project. The jobs of `run` and `merge`
+need no key for a private dependency.
+
 A project with several sets of options gives each of them a `name`, and uses
 the same name in all three actions.
 
+## Where the record comes from
+
 GitHub lets a pull request read the caches of its base branch. A new branch
 therefore starts with the record of `main`.
+
+`main` cannot read the cache of a pull request. For this reason, `merge` also
+keeps the record as an artifact, and `plan` looks for it when `main` gets the
+commit of a merged pull request. The tests that the pull request ran do not
+run again. When `main` did not move in between, `plan` builds nothing. This
+needs two permissions:
+
+```yaml
+permissions:
+  contents: read
+  actions: read
+  pull-requests: read
+```
+
+Without them, or for a pull request from a fork, the record comes from the
+cache of `main`.
 
 ## How a run is split
 

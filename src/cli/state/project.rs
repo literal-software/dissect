@@ -9,10 +9,8 @@ use crate::cli::arguments::Common;
 use crate::compile::build;
 use crate::execute::Execution;
 use crate::fingerprint::Digest;
-use crate::plan::Bundle;
 use crate::project::{Dependencies, Environment, Files, Runner, Workspace};
 use crate::record::Record;
-use crate::select::Selection;
 
 /// A project and its record, before a build.
 pub(in crate::cli) struct Project {
@@ -87,16 +85,6 @@ impl Project {
   /// The program that runs the tests. An option overrides the settings.
   pub fn runner(&self) -> Runner {
     self.common.runner.unwrap_or(self.workspace.settings.runner)
-  }
-
-  /// Marks the state of a plan as settled when every test has passed on it.
-  pub fn settle(&mut self, bundle: &Bundle) {
-    let active = &bundle.active_tests;
-    let selection = Selection::between(&self.record, bundle.snapshot(), active);
-
-    if selection.selected().is_empty() {
-      self.record.settled = Some(self.digest(&bundle.files));
-    }
   }
 
   /// One digest for everything that the result of all tests depends on.

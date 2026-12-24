@@ -46,6 +46,21 @@ impl Workspace {
 
     command.other_options(other);
 
+    Self::read(&command, options)
+  }
+
+  /// Finds the workspace without its dependencies. A machine that only runs
+  /// or merges tests needs no access to them.
+  ///
+  /// # Errors
+  ///
+  /// Returns an error when Cargo finds no manifest or the settings are not
+  /// valid.
+  pub fn find_alone(options: &BuildOptions) -> Result<Self> {
+    Self::read(MetadataCommand::new().no_deps(), options)
+  }
+
+  fn read(command: &MetadataCommand, options: &BuildOptions) -> Result<Self> {
     let metadata = command.exec().context("Cargo cannot read this project")?;
     let folder = metadata.target_directory.join("dissect");
 

@@ -6,22 +6,28 @@ use std::path::{Path, absolute};
 
 use anyhow::{Result, ensure};
 
+use super::filter::programs;
 use super::{ensure_installed, finish, nextest};
 use crate::compile::instrument;
 use crate::execute::runner::{Execution, Finished};
 use crate::record::TestId;
 
-/// Packs the compiled tests into one file for other machines.
+/// Packs the programs with these tests into one file for other machines.
 ///
 /// # Errors
 ///
 /// Returns an error when nextest cannot write the archive.
-pub(crate) fn archive(execution: Execution<'_>, file: &Path) -> Result<()> {
+pub(crate) fn archive(
+  execution: Execution<'_>,
+  file: &Path,
+  selected: &BTreeSet<TestId>,
+) -> Result<()> {
   let mut command = nextest("archive");
   command
     .arg("--archive-file")
     .arg(absolute(file)?)
-    .args(execution.options.for_nextest());
+    .args(execution.options.for_nextest())
+    .args(programs(selected));
   instrument(&mut command, execution.workspace)?;
 
   ensure!(command.status()?.success(), "nextest cannot pack the tests");
