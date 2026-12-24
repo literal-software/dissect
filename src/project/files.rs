@@ -27,13 +27,14 @@ pub struct Files(BTreeMap<String, Digest>);
 
 impl Files {
   /// Reads the files of the workspace. It leaves out what git ignores, the
-  /// manifests and the target folders.
+  /// manifests, the target folders and the file with the records.
   ///
   /// # Errors
   ///
   /// Returns an error when a file cannot be read.
-  pub fn read(workspace: &Workspace) -> Result<Self> {
-    let manifests: HashSet<_> = workspace.manifests().into_iter().collect();
+  pub fn read(workspace: &Workspace, record_file: &Path) -> Result<Self> {
+    let mut left_out: HashSet<_> = workspace.manifests().into_iter().collect();
+    left_out.insert(std::path::absolute(record_file)?);
     let mut paths = Vec::new();
 
     for entry in walk(workspace) {
@@ -41,7 +42,7 @@ impl Files {
       let name = relative(&workspace.root, entry.path());
       let is_file = entry.file_type().is_some_and(|kind| kind.is_file());
 
-      if is_file && !manifests.contains(entry.path()) {
+      if is_file && !left_out.contains(entry.path()) {
         paths.push((name, entry.into_path()));
       }
     }

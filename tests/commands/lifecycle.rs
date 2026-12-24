@@ -37,6 +37,14 @@ fn an_unchanged_project_needs_no_build() {
 }
 
 #[test]
+fn a_record_file_in_the_project_is_no_file_of_the_project() {
+  let project = Project::new();
+  let run = ["run", "--record-file", "record"];
+  project.succeed(&run);
+  assert!(project.succeed(&run).starts_with("Nothing changed."));
+}
+
+#[test]
 fn an_explanation_names_the_changed_function() {
   let project = Project::recorded();
   project.edit(CART, "price).sum()", "price).sum::<u32>() + 1");

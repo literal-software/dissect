@@ -45,7 +45,7 @@ impl Project {
     Ok(Self {
       record: Record::read(&record_file)?,
       environment: Environment::read(&workspace)?,
-      files: Files::read(&workspace)?,
+      files: Files::read(&workspace, &record_file)?,
       record_file,
       common: common.clone(),
       workspace,
