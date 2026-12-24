@@ -3,7 +3,9 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 use super::components::components;
+use super::outside::Outside;
 use crate::fingerprint::{Definition, Digest, Role, Summary, symbol};
+use crate::project::Dependencies;
 
 /// The definitions of all crates, as a graph.
 pub(super) struct Items {
@@ -11,13 +13,14 @@ pub(super) struct Items {
   /// References to uncounted items only. A counted function appears in the
   /// recording itself, so its callers do not take over its digest.
   edges: Vec<Vec<usize>>,
-  /// The uncounted items that the workspace itself defines.
+  /// The uncounted items that a person knows: those that the workspace
+  /// defines, and the dependencies.
   own_silent: Vec<bool>,
 }
 
 impl Items {
   /// Joins the definitions of the crates.
-  pub fn collect(summaries: Vec<Summary>) -> Self {
+  pub fn collect(summaries: Vec<Summary>, dependencies: &Dependencies) -> Self {
     let mut nodes: Vec<Definition> = Vec::new();
     let mut positions: HashMap<String, usize> = HashMap::new();
     let definitions = summaries.into_iter().flat_map(|it| it.definitions);
@@ -32,19 +35,31 @@ impl Items {
       }
     }
 
-    // Leave out names that no summary defines.
+    // A name that no summary defines belongs to a dependency or to the
+    // standard library.
+    let workspace_items = nodes.len();
+    let mut outside = Outside::add(&mut nodes, dependencies);
     let edges = nodes
       .iter()
       .map(|node| {
-        let known = node.references.iter().filter_map(|it| positions.get(it));
-        known
-          .copied()
-          .filter(|at| nodes[*at].role != Role::Counted)
-          .collect()
+        let mut targets = Vec::new();
+
+        for name in &node.references {
+          match positions.get(name) {
+            Some(at) if nodes[*at].role == Role::Counted => {}
+            Some(at) => targets.push(*at),
+            None => targets.extend(outside.find(name)),
+          }
+        }
+
+        targets.sort_unstable();
+        targets.dedup();
+        targets
       })
       .collect();
 
-    let own_silent = own_silent(&nodes);
+    let mut own_silent = own_silent(&nodes);
+    own_silent[workspace_items..].fill(true);
     Self {
       nodes,
       edges,

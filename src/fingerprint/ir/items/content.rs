@@ -6,6 +6,9 @@ use super::constants::{Constants, is_generated};
 use crate::fingerprint::ir::tokens::{Token, tokens};
 use crate::fingerprint::{Digest, Hasher, symbol};
 
+/// How the names of the coverage counters start.
+const COUNTER: &str = "__profc_";
+
 /// The code of one item: its hash and the items that it refers to.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub(super) struct Content {
@@ -45,7 +48,9 @@ impl ContentWriter {
 
   fn reference(&mut self, name: &str, constants: &mut Constants) {
     let Some(content) = constants.anonymous(name) else {
-      self.hasher.field(symbol::normalize(name).as_bytes());
+      // The name of a counter ends with the mangled name of its function.
+      let plain = name.strip_prefix(COUNTER).unwrap_or(name);
+      self.hasher.field(symbol::normalize(plain).as_bytes());
       self.named(name);
       return;
     };

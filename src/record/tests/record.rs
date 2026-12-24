@@ -1,6 +1,6 @@
 use super::*;
 use crate::fingerprint::{Definition, Role, Summary, reference_of};
-use crate::project::Settings;
+use crate::project::{Dependencies, Settings};
 
 fn index() -> Index {
   let definition = |symbol: &str| Definition {
@@ -11,10 +11,11 @@ fn index() -> Index {
     source: None,
   };
   let definitions = ["f", "g", "h"].map(definition).to_vec();
-  Index::new(vec![Summary {
+  let summary = Summary {
     definitions,
     sources: Vec::new(),
-  }])
+  };
+  Index::new(vec![summary], &Dependencies::default())
 }
 
 fn trace(name: &str, functions: &[&str]) -> Trace {

@@ -12,7 +12,7 @@ pub struct Courier;
 
 impl Carrier for Post {
   fn price(&self, weight: u32) -> u32 {
-    2 + weight
+    2 + units::rounded(weight)
   }
 }
 

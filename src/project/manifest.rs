@@ -1,0 +1,58 @@
+//! The parts of a manifest that every test depends on.
+
+use anyhow::{Context, Result};
+use toml::{Table, Value};
+
+/// The tables that name dependencies. [`Dependencies`](super::Dependencies)
+/// compares them by what Cargo makes of them.
+const DEPENDENCIES: [&str; 3] =
+  ["dependencies", "dev-dependencies", "build-dependencies"];
+
+/// The content of a manifest without its dependencies, its lints and the
+/// settings of this tool. Comments and layout have no effect.
+///
+/// # Errors
+///
+/// Returns an error when the text is not valid TOML.
+pub(super) fn build_settings(manifest: &str) -> Result<String> {
+  let mut manifest: Table = manifest.parse().context("it is not valid TOML")?;
+  remove_unrelated(&mut manifest);
+
+  // Both show in the source of the package that they replace.
+  manifest.remove("patch");
+  manifest.remove("replace");
+
+  for section in ["workspace", "package"] {
+    if let Some(Value::Table(section)) = manifest.get_mut(section) {
+      remove_unrelated(section);
+      remove_own_settings(section);
+    }
+  }
+
+  if let Some(Value::Table(targets)) = manifest.get_mut("target") {
+    for (_, target) in targets.iter_mut() {
+      target.as_table_mut().map(remove_unrelated);
+    }
+  }
+
+  Ok(manifest.to_string())
+}
+
+fn remove_unrelated(table: &mut Table) {
+  for name in DEPENDENCIES {
+    table.remove(name);
+  }
+
+  table.remove("lints");
+}
+
+/// The selection compares the effect of these settings.
+fn remove_own_settings(section: &mut Table) {
+  if let Some(Value::Table(metadata)) = section.get_mut("metadata") {
+    metadata.remove("dissect");
+  }
+}
+
+#[cfg(test)]
+#[path = "tests/manifest.rs"]
+mod tests;

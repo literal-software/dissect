@@ -30,6 +30,28 @@ pub(super) fn readable(symbol: &str) -> String {
   format!("{:#}", rustc_demangle::demangle(symbol))
 }
 
+/// The first name of each path in a mangled name. Among them are the crates
+/// that can hold the code: a method of a trait has its type and the trait.
+pub(super) fn roots(symbol: &str) -> Vec<String> {
+  let readable = readable(symbol);
+  let is_name = |it: char| it.is_alphanumeric() || it == '_';
+  let mut roots = Vec::new();
+  let mut rest = readable.as_str();
+
+  while let Some(start) = rest.find(is_name) {
+    let is_inside = rest[..start].ends_with("::");
+    let name = &rest[start..];
+    let end = name.find(|it| !is_name(it)).unwrap_or(name.len());
+    rest = &name[end..];
+
+    if !is_inside && rest.starts_with("::") {
+      roots.push(name[..end].to_owned());
+    }
+  }
+
+  roots
+}
+
 /// The crate that defines the item: the first crate in its path.
 pub(super) fn home_crate(symbol: &str) -> Option<&str> {
   let (_, end) = crate_markers(symbol).next()?;

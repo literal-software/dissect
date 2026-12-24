@@ -71,6 +71,16 @@ fn moved_code_keeps_its_digest() {
 }
 
 #[test]
+fn another_hash_of_the_crate_has_no_effect() {
+  let build = |hash: &str| {
+    let text = MODULE.replace("C3app", &format!("Cs{hash}_3app"));
+    digest_of(&text, &format!("_RNvCs{hash}_3app6capped"))
+  };
+
+  assert_eq!(build("1aB"), build("9xY"));
+}
+
+#[test]
 fn the_entry_point_of_a_test_program_is_left_out() {
   let entry =
     "define void @main() {\n  call void @_R4test16test_main_static()\n}\n";

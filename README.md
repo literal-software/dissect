@@ -56,9 +56,11 @@ A test runs when one of these is true:
   statics, derived traits and generic code from dependencies.
 - A file that it can read changed.
 - Code that runs before `main` changed.
+- A dependency that it uses, or one below that, has another version, source or
+  set of features.
 
-Every test runs when the compiler, the build settings, a `Cargo.toml` or
-`Cargo.lock` changes.
+Every test runs when the compiler or the build settings change. The profiles,
+the features and the version of a package in `Cargo.toml` are build settings.
 
 Only a pass counts. A test that fails stays selected until it passes.
 
@@ -110,6 +112,8 @@ database or keys, and the commands for other CI systems.
 
 ## Limits
 
+- **Native libraries:** A dependency that links a library in another language
+  counts for each function that calls such a library.
 - **Files:** A test that reads Rust source at run time, or a file that is also
   compiled in, needs a rule in the settings.
 - **Modules behind `cfg`:** A Rust file that this build does not compile counts

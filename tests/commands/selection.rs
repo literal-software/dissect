@@ -135,7 +135,41 @@ fn a_field_in_derived_code_selects_the_tests_that_print_it() {
 }
 
 #[test]
-fn a_manifest_selects_everything() {
+fn a_dependency_selects_the_tests_that_call_it() {
+  check(
+    "units/src/lib.rs",
+    "next_multiple_of(1)",
+    "next_multiple_of(2)",
+    &["shipping post"],
+  );
+}
+
+#[test]
+fn a_feature_of_a_dependency_selects_the_tests_that_call_it() {
+  let project = Project::recorded();
+  project.edit(
+    "units/Cargo.toml",
+    "[package]",
+    "[features]\nfast = []\n\n[package]",
+  );
+  project.succeed(&["run"]);
+  project.edit(
+    "shop/Cargo.toml",
+    "path = \"../units\"",
+    "path = \"../units\", features = [\"fast\"]",
+  );
+
+  assert_eq!(project.selected(), names(&["shipping post"]));
+}
+
+#[test]
+fn a_lint_and_a_comment_in_a_manifest_select_nothing() {
+  let lint = "# A note.\n[lints.rust]\nunused = \"warn\"\n\n[dependencies]";
+  check("shop/Cargo.toml", "[dependencies]", lint, &[]);
+}
+
+#[test]
+fn a_package_version_selects_everything() {
   let project = Project::recorded();
   project.edit("shop/Cargo.toml", "0.1.0", "0.1.1");
   assert_eq!(project.selected().len(), 18);

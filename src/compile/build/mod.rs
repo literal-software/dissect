@@ -14,7 +14,7 @@ pub(crate) use setup::instrument;
 
 use super::summaries;
 use crate::fingerprint::Index;
-use crate::project::{BuildOptions, Environment, Workspace};
+use crate::project::{BuildOptions, Dependencies, Environment, Workspace};
 use cargo::compile;
 use setup::prepare;
 
@@ -36,9 +36,10 @@ pub(crate) struct Build {
 pub(crate) fn build(
   workspace: &Workspace,
   environment: &Environment,
+  dependencies: &Dependencies,
   options: &BuildOptions,
 ) -> Result<Build> {
-  prepare(workspace, environment)?;
+  prepare(workspace, environment, dependencies)?;
 
   let output = compile(workspace, options)?;
   let mut summaries = summaries::read_all(&workspace.summary_folder())?;
@@ -52,7 +53,7 @@ pub(crate) fn build(
 
   Ok(Build {
     programs: output.programs,
-    index: Index::new(summaries),
+    index: Index::new(summaries, dependencies),
     sources,
   })
 }

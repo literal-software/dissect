@@ -11,12 +11,13 @@ use ignore::WalkBuilder;
 use serde::{Deserialize, Serialize};
 
 use super::files::is_generated;
+use super::manifest::build_settings;
 use super::{Workspace, relative};
 use crate::fingerprint::{Digest, Hasher};
 
 /// Raise it when the meaning of a fingerprint or of a record changes. Every
 /// project then runs all of its tests once.
-const RULES: &str = "1";
+const RULES: &str = "2";
 
 /// The environment variables that change how Cargo compiles.
 const BUILD_VARIABLES: [&str; 5] = [
@@ -45,12 +46,11 @@ impl Environment {
 
     for path in workspace.manifests() {
       let name = relative(&workspace.root, &path);
-      parts.insert(name, file_digest(&path)?.to_string());
-    }
-
-    for folder in workspace.outside_packages() {
-      let name = relative(&workspace.root, folder);
-      parts.insert(name, folder_digest(folder)?.to_string());
+      let settings = std::fs::read_to_string(&path)
+        .map_err(Into::into)
+        .and_then(|text| build_settings(&text))
+        .with_context(|| format!("cannot read {}", path.display()))?;
+      parts.insert(name, Digest::of(settings).to_string());
     }
 
     Ok(Self(parts))
@@ -126,7 +126,8 @@ fn file_digest(path: &Path) -> Result<Digest> {
   Ok(Digest::of(bytes))
 }
 
-fn folder_digest(folder: &Path) -> Result<Digest> {
+/// The digest of all files in the folder of a package.
+pub(super) fn folder_digest(folder: &Path) -> Result<Digest> {
   let mut hasher = Hasher::default();
   let walk = WalkBuilder::new(folder)
     .filter_entry(|entry| !is_generated(entry))
