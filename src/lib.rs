@@ -1,3 +1,4 @@
 //! Runs only the tests that a change affects.
 
 pub mod fingerprint;
+pub mod profile;
