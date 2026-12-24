@@ -1,6 +1,8 @@
 //! Changes one thing in a project and compares the selected tests with the
 //! tests that use it.
 
+use std::fs;
+
 use crate::support::{Project, names};
 
 const CART: &str = "shop/src/cart.rs";
@@ -190,4 +192,23 @@ fn a_new_test_is_selected() {
     test,
     &["cart new"],
   );
+}
+
+#[test]
+fn a_package_outside_the_build_selects_nothing() {
+  let project = Project::new();
+  project.edit("Cargo.toml", "\"shop\"]", "\"shop\", \"tools\"]");
+  fs::create_dir_all(project.path("tools/src")).unwrap();
+  fs::write(
+    project.path("tools/Cargo.toml"),
+    "[package]\nname = \"tools\"\nedition = \"2024\"\n",
+  )
+  .unwrap();
+  fs::write(project.path("tools/src/lib.rs"), "mod hammer;\n").unwrap();
+  fs::write(project.path("tools/src/hammer.rs"), "// One\n").unwrap();
+
+  let options = ["--package", "shop"];
+  project.succeed(&[&["run"], &options[..]].concat());
+  project.edit("tools/src/hammer.rs", "One", "Two");
+  assert_eq!(project.selected_by(&options), names(&[]));
 }

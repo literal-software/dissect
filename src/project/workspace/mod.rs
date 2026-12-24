@@ -9,7 +9,7 @@ use cargo_metadata::{CargoOpt, Metadata, MetadataCommand, Package, Resolve};
 
 pub(crate) use options::BuildOptions;
 
-use super::{Settings, host};
+use super::{Settings, host, relative};
 
 /// A Cargo workspace and the folder that holds the data of this tool.
 pub(crate) struct Workspace {
@@ -75,6 +75,16 @@ impl Workspace {
   /// The packages of the workspace.
   pub fn members(&self) -> Vec<&Package> {
     self.metadata.workspace_packages()
+  }
+
+  /// The first source file of each library, program, test, example and
+  /// build script in the workspace.
+  pub fn targets(&self) -> Vec<String> {
+    let members = self.members().into_iter();
+    let targets = members.flat_map(|package| &package.targets);
+    targets
+      .map(|target| relative(&self.root, target.src_path.as_std_path()))
+      .collect()
   }
 
   /// The packages from outside the workspace.

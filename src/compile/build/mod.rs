@@ -26,8 +26,8 @@ pub(crate) struct Build {
   pub programs: Vec<Program>,
   /// The compiled functions.
   pub index: Index,
-  /// The source files of the workspace crates, with the modules that this
-  /// build leaves out.
+  /// The source files of the workspace crates, with the modules and the
+  /// packages that this build leaves out.
   pub sources: HashSet<String>,
 }
 
@@ -47,10 +47,12 @@ pub(crate) fn build(
   let output = compile(workspace, options)?;
   let mut summaries = summaries::read_all(&workspace.summary_folder())?;
 
-  // The index needs only the definitions.
+  // The index needs only the definitions. A package that this build leaves
+  // out has source files too.
   let mut sources = summaries
     .iter_mut()
     .flat_map(|it| it.sources.drain(..))
+    .chain(workspace.targets())
     .collect();
   add_left_out(&mut sources, &workspace.root);
   summaries.push(output.native_code);
