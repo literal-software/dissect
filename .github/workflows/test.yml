@@ -52,7 +52,7 @@ jobs:
           all: ${{ inputs.all }}
 
   run:
-    name: Part ${{ matrix.chunk }}
+    name: Part
     needs: plan
     if: needs.plan.outputs.chunks != '[]'
     runs-on: ${{ inputs.runs-on }}
