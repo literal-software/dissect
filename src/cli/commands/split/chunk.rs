@@ -20,7 +20,7 @@ pub(in crate::cli) fn chunk(options: &RunOptions) -> Result<ExitCode> {
 
   let bundle = Plan::read(folder)?.into_tests()?;
   let execution = Execution {
-    workspace: &Workspace::find(&bundle.options)?,
+    workspace: &Workspace::find_alone(&bundle.options)?,
     options: &bundle.options,
     runner: Runner::Nextest,
     include_ignored: bundle.include_ignored,

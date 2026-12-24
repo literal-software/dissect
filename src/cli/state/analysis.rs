@@ -49,6 +49,7 @@ impl Analysis {
   /// Packs the state for other machines.
   pub fn into_bundle(self, chunks: Vec<Chunk>) -> Bundle {
     Bundle {
+      state: self.project.digest(&self.relevant),
       options: self.project.common.build,
       environment: self.project.environment,
       index: self.build.index,

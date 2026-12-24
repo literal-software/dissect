@@ -94,6 +94,9 @@ jobs:
 - **`merge`** saves the results of all parts, also when a test failed. It fails
   when a test failed or did not run.
 
+Only `plan` uses the dependencies of the project. The jobs of `run` and `merge`
+need no key for a private dependency.
+
 A project with several sets of options gives each of them a `name`, and uses
 the same name in all three actions.
 

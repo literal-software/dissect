@@ -44,8 +44,11 @@ fn the_parts_of_a_plan_make_one_record() {
 
   // The other machines have only the project and the plan.
   fs::remove_dir_all(project.path("target")).unwrap();
+  fs::rename(project.path("Cargo.lock"), project.path("lock")).unwrap();
   assert!((1..=3).all(|number| run_part(&project, number)));
   project.succeed(&["merge"]);
+  assert!(!project.path("Cargo.lock").exists());
+  fs::rename(project.path("lock"), project.path("Cargo.lock")).unwrap();
 
   let text = project.succeed(&["run", "--workspace"]);
   assert!(text.starts_with("Nothing changed."), "{text}");

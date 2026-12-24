@@ -7,13 +7,15 @@ use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
 
 use super::Chunk;
-use crate::fingerprint::Index;
+use crate::fingerprint::{Digest, Index};
 use crate::project::{BuildOptions, Environment, Files, Settings};
 use crate::record::{Snapshot, TestId};
 
 /// Everything that a run and a merge need to know about the build.
 #[derive(Serialize, Deserialize)]
 pub(crate) struct Bundle {
+  /// The digest of everything that the result of the tests depends on.
+  pub state: Digest,
   /// The options of the build.
   pub options: BuildOptions,
   /// The compiler and the build settings.
