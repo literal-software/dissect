@@ -71,7 +71,7 @@ tests read it. The default ignores Markdown files, licences, `.github` and
 
 ```toml
 [[workspace.metadata.dissect.files]]
-paths = ["crates/billing/data/**"]
+paths = ["crates/billing/data/*.csv"]
 tests = ["billing::import *"]
 
 [workspace.metadata.dissect]
