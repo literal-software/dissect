@@ -56,7 +56,7 @@ impl Execution<'_> {
   pub fn list(self, programs: &[Program]) -> Result<Tests> {
     match self.runner {
       Runner::Nextest => nextest::list(self),
-      Runner::CargoTest => Ok(cargo_test::list(programs)),
+      Runner::CargoTest => Ok(cargo_test::list(programs, self.include_ignored)),
     }
   }
 

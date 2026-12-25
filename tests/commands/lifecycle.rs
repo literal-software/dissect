@@ -185,6 +185,30 @@ fn an_ignored_test_that_the_profile_leaves_out_does_not_count() {
 }
 
 #[test]
+fn cargo_test_runs_a_program_again_for_its_ignored_tests() {
+  let project = Project::new();
+  project.edit("shop/tests/shipping.rs", "#[test]", "#[test]\n#[ignore]");
+
+  let run = ["run", "--runner", "cargo-test"];
+  let text = project.succeed(&run);
+  assert!(text.contains("test post ... ignored"), "{text}");
+
+  let with_ignored = ["run", "--runner", "cargo-test", "--include-ignored"];
+  let text = project.succeed(&with_ignored);
+  assert!(text.contains("test post ... ok"), "{text}");
+  assert!(
+    project
+      .succeed(&with_ignored)
+      .starts_with("Nothing changed.")
+  );
+
+  // The results without the ignored tests are still in the record.
+  let status = ["status", "--runner", "cargo-test"];
+  let text = project.succeed(&status);
+  assert!(text.contains("No change affects a test"), "{text}");
+}
+
+#[test]
 fn a_backtrace_names_the_functions_only_on_request() {
   let project = Project::recorded();
   project.edit(CART, "price).sum()", "price).sum::<u32>() + too_much()");
