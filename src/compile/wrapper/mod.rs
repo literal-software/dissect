@@ -93,12 +93,12 @@ pub(crate) fn run(arguments: &[OsString], folder: &Path) -> Result<ExitCode> {
   }
 
   // A macro crate and a build script have no IR.
-  let summary = Summary {
-    unit: invocation.unit(&package.to_string_lossy()),
-    definitions: ir.definitions()?,
-    sources: sources_of(&invocation)?,
-    millis: u64::try_from(millis)?,
-  };
+  let summary = Summary::new(
+    invocation.unit(&package.to_string_lossy()),
+    &ir.definitions()?,
+    sources_of(&invocation)?,
+    u64::try_from(millis)?,
+  );
   summaries::write(folder, &invocation.unique_name(), &summary)?;
 
   Ok(ExitCode::SUCCESS)

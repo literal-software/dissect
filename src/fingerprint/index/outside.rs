@@ -2,7 +2,8 @@
 
 use std::collections::HashMap;
 
-use crate::fingerprint::{Definition, Digest, Role, symbol};
+use super::joined::Node;
+use crate::fingerprint::{Names, symbol};
 use crate::project::Dependencies;
 
 /// The item for the libraries in other languages.
@@ -23,22 +24,28 @@ pub(super) struct Outside {
 
 impl Outside {
   /// Adds one item for each crate. No test can show whether it ran the code
-  /// of a dependency, so the items are uncounted.
-  pub fn add(nodes: &mut Vec<Definition>, dependencies: &Dependencies) -> Self {
+  /// of a dependency, so the items are uncounted. Returns the names of the
+  /// new items too, which are the list of names with the number `list`.
+  pub fn add(
+    nodes: &mut Vec<Node>,
+    list: usize,
+    dependencies: &Dependencies,
+  ) -> (Self, Names) {
     let mut outside = Self::default();
+    let mut labels = Names::default();
 
     for (name, digest) in dependencies.crates() {
-      let label = format!("the dependency {name}");
+      let label = labels.push(&format!("the dependency {name}"));
       outside.crates.insert(name.to_owned(), nodes.len());
-      nodes.push(item(label, digest));
+      nodes.push(Node::new(list, label, digest));
     }
 
     if let Some(digest) = dependencies.native() {
       outside.native = Some(nodes.len());
-      nodes.push(item(NATIVE.to_owned(), digest));
+      nodes.push(Node::new(list, labels.push(NATIVE), digest));
     }
 
-    outside
+    (outside, labels)
   }
 
   /// The items that can hold the code of a name that no workspace crate
@@ -57,15 +64,5 @@ impl Outside {
 
     let is_runtime = RUNTIME.iter().any(|start| name.starts_with(start));
     self.native.filter(|_| !is_runtime).into_iter().collect()
-  }
-}
-
-fn item(symbol: String, digest: Digest) -> Definition {
-  Definition {
-    symbol,
-    digest,
-    references: Vec::new(),
-    role: Role::Silent,
-    source: None,
   }
 }

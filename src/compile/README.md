@@ -9,3 +9,4 @@ this program in place of rustc.
 - [`unit.rs`](unit.rs): the name of one compiled crate
 - [`summaries.rs`](summaries.rs): the files that the wrapper writes and the
   build reads
+- [`tests/`](tests/): the unit tests, by the name of the tested file

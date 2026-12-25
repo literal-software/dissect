@@ -82,7 +82,7 @@ fn read_messages(workspace: &Workspace, input: impl BufRead) -> Result<Output> {
     .map(|package| (&package.id, package.name.as_str()))
     .collect();
   let mut programs = Vec::new();
-  let mut native_code = Summary::default();
+  let mut native_code = Vec::new();
   let mut units = HashSet::new();
   let mut crates = HashSet::new();
 
@@ -101,7 +101,7 @@ fn read_messages(workspace: &Workspace, input: impl BufRead) -> Result<Output> {
         crates.extend(identities(script.out_dir.as_str()));
 
         if members.contains_key(&script.package_id) {
-          native_code.definitions.extend(native_library(&script)?);
+          native_code.extend(native_library(&script)?);
         }
       }
       _ => {}
@@ -110,7 +110,7 @@ fn read_messages(workspace: &Workspace, input: impl BufRead) -> Result<Output> {
 
   Ok(Output {
     programs,
-    native_code,
+    native_code: Summary::of(&native_code),
     units,
     crates,
   })

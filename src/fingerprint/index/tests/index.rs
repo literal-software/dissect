@@ -24,13 +24,16 @@ fn index_with(
   definitions: Vec<Definition>,
   dependencies: &Dependencies,
 ) -> Index {
-  let summary = Summary {
-    unit: String::new(),
-    definitions,
-    sources: Vec::new(),
-    millis: 0,
-  };
-  Index::new(vec![summary], dependencies)
+  index_of_crates(&[definitions], dependencies)
+}
+
+/// The index of several crates, each with these definitions.
+fn index_of_crates(
+  crates: &[Vec<Definition>],
+  dependencies: &Dependencies,
+) -> Index {
+  let summaries = crates.iter().map(|it| Summary::of(it)).collect();
+  Index::new(summaries, dependencies)
 }
 
 fn dependencies(version: &str) -> Dependencies {
@@ -142,4 +145,66 @@ fn a_profile_reference_finds_its_function() {
 
   assert_eq!(index.function(id).name, "_RNvC3app3run");
   assert_eq!(index.by_reference(7), None);
+}
+
+/// The items of [`app()`], with the derived impl in a crate of its own.
+fn app_of_two_crates(derived: &str) -> Index {
+  let first = vec![
+    item(RUN, "run", Role::Counted, &[GENERIC]),
+    item(OTHER, "other", Role::Counted, &[RUN]),
+    item(GENERIC, "save", Role::Silent, &[DERIVED]),
+  ];
+  let second = vec![item(DERIVED, derived, Role::Silent, &[])];
+
+  index_of_crates(&[first, second], &Dependencies::default())
+}
+
+#[test]
+fn a_change_in_another_crate_reaches_the_function_that_uses_it() {
+  let before = app_of_two_crates("title");
+  let after = app_of_two_crates("name");
+
+  assert_ne!(digest_of(&before, RUN), digest_of(&after, RUN));
+  assert_eq!(digest_of(&before, OTHER), digest_of(&after, OTHER));
+}
+
+#[test]
+fn items_in_several_crates_give_the_same_index_as_in_one() {
+  let (one, two) = (app("title"), app_of_two_crates("title"));
+
+  assert_eq!(digest_of(&one, RUN), digest_of(&two, RUN));
+  assert_eq!(digest_of(&one, OTHER), digest_of(&two, OTHER));
+  assert_eq!(one.silent(), two.silent());
+  assert_eq!(one.startup(), two.startup());
+}
+
+/// `run` uses generic code, and a second crate has a copy of that code,
+/// which uses a derived impl.
+fn app_with_a_copy(copy: &str, derived: &str) -> Index {
+  let first = vec![
+    item(RUN, "run", Role::Counted, &[GENERIC]),
+    item(GENERIC, "save", Role::Silent, &[]),
+  ];
+  let second = vec![
+    item(GENERIC, copy, Role::Silent, &[DERIVED]),
+    item(DERIVED, derived, Role::Silent, &[]),
+  ];
+
+  index_of_crates(&[first, second], &Dependencies::default())
+}
+
+#[test]
+fn a_copy_with_other_code_adds_what_it_uses() {
+  let before = app_with_a_copy("save in another way", "title");
+  let after = app_with_a_copy("save in another way", "name");
+
+  assert_ne!(digest_of(&before, RUN), digest_of(&after, RUN));
+}
+
+#[test]
+fn a_copy_with_the_same_code_adds_nothing() {
+  let before = app_with_a_copy("save", "title");
+  let after = app_with_a_copy("save", "name");
+
+  assert_eq!(digest_of(&before, RUN), digest_of(&after, RUN));
 }

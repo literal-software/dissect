@@ -1,18 +1,22 @@
 //! The definitions of all crates as one graph.
 
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, HashSet};
 
 use rayon::prelude::*;
 
 use super::components::components;
+use super::joined::{Joined, Node};
 use super::outside::Outside;
 use super::visits::Visits;
-use crate::fingerprint::{Definition, Digest, Role, Summary, symbol};
+use crate::fingerprint::{Digest, Names, Role, Summary, symbol};
 use crate::project::Dependencies;
 
 /// The definitions of all crates, as a graph.
 pub(super) struct Items {
-  pub nodes: Vec<Definition>,
+  pub nodes: Vec<Node>,
+  /// The names that each crate defines, then the names of the items for the
+  /// code outside the workspace.
+  names: Vec<Names>,
   /// References to uncounted items only. A counted function appears in the
   /// recording itself, so its callers do not take over its digest.
   edges: Vec<Vec<usize>>,
@@ -24,31 +28,59 @@ pub(super) struct Items {
 impl Items {
   /// Joins the definitions of the crates.
   pub fn collect(summaries: Vec<Summary>, dependencies: &Dependencies) -> Self {
-    let total = summaries.iter().map(|it| it.definitions.len()).sum();
-    let mut nodes: Vec<Definition> = Vec::with_capacity(total);
-    let mut positions: HashMap<String, usize> = HashMap::with_capacity(total);
-    let definitions = summaries.into_iter().flat_map(|it| it.definitions);
-
-    // Several crates can hold a copy of one item.
-    for definition in definitions {
-      if let Some(&at) = positions.get(&definition.symbol) {
-        join(&mut nodes[at], definition);
-      } else {
-        positions.insert(definition.symbol.clone(), nodes.len());
-        nodes.push(definition);
-      }
-    }
+    let mut joined = Joined::new(&summaries);
 
     // A name that no summary defines belongs to a dependency or to the
     // standard library.
-    let workspace_items = nodes.len();
-    let outside = Outside::add(&mut nodes, dependencies);
+    let workspace_items = joined.nodes.len();
+    let (outside, labels) =
+      Outside::add(&mut joined.nodes, summaries.len(), dependencies);
+    let edges = joined.edges(&summaries, &outside);
 
-    Self {
-      edges: edges(&nodes, &positions, &outside),
-      own_silent: own_silent(&nodes, workspace_items),
+    let nodes = joined.nodes;
+    let defined = summaries.into_iter().map(Summary::into_defined);
+    let mut items = Self {
       nodes,
-    }
+      names: defined.chain([labels]).collect(),
+      edges,
+      own_silent: Vec::new(),
+    };
+
+    items.own_silent = items.own_silent(workspace_items);
+    items
+  }
+
+  /// The mangled name of an item, or the label of an item from outside.
+  pub fn symbol(&self, node: usize) -> &str {
+    self.nodes[node].name_in(&self.names)
+  }
+
+  /// Names the uncounted items whose path starts with a workspace crate, and
+  /// the items after `workspace_items`, which are the dependencies. Only
+  /// workspace crates have counted functions. A copy of generic code from a
+  /// dependency starts with the name of that dependency.
+  fn own_silent(&self, workspace_items: usize) -> Vec<Option<String>> {
+    let counted = self
+      .nodes
+      .iter()
+      .enumerate()
+      .filter(|(_, node)| node.role == Role::Counted);
+    let workspace: HashSet<_> = counted
+      .filter_map(|(at, _)| symbol::home_crate(self.symbol(at)))
+      .collect();
+
+    self
+      .nodes
+      .par_iter()
+      .enumerate()
+      .map(|(at, node)| {
+        let symbol = self.symbol(at);
+        let home = symbol::home_crate(symbol);
+        let own = home.is_some_and(|home| workspace.contains(home));
+        let known = at >= workspace_items || own && node.role != Role::Counted;
+        known.then(|| symbol::readable(symbol))
+      })
+      .collect()
   }
 
   /// The memory for the searches of one thread.
@@ -140,75 +172,5 @@ impl Items {
     found.sort_unstable();
     found.dedup();
     found
-  }
-}
-
-/// The uncounted items that each item refers to. The items after the first
-/// `positions.len()` stand for the code outside the workspace.
-fn edges(
-  nodes: &[Definition],
-  positions: &HashMap<String, usize>,
-  outside: &Outside,
-) -> Vec<Vec<usize>> {
-  nodes
-    .par_iter()
-    .map_init(HashMap::new, |known, node| {
-      let mut targets = Vec::new();
-
-      for name in &node.references {
-        match positions.get(name) {
-          Some(at) if nodes[*at].role == Role::Counted => {}
-          Some(at) => targets.push(*at),
-          None => {
-            let name = name.as_str();
-            let found = known.entry(name).or_insert_with(|| outside.find(name));
-            targets.extend(found.iter().copied());
-          }
-        }
-      }
-
-      targets.sort_unstable();
-      targets.dedup();
-      targets
-    })
-    .collect()
-}
-
-/// Names the uncounted items whose path starts with a workspace crate, and
-/// the items after `workspace_items`, which are the dependencies. Only
-/// workspace crates have counted functions. A copy of generic code from a
-/// dependency starts with the name of that dependency.
-fn own_silent(
-  nodes: &[Definition],
-  workspace_items: usize,
-) -> Vec<Option<String>> {
-  let workspace: HashSet<_> = nodes
-    .iter()
-    .filter(|node| node.role == Role::Counted)
-    .filter_map(|node| symbol::home_crate(&node.symbol))
-    .collect();
-
-  nodes
-    .par_iter()
-    .enumerate()
-    .map(|(at, node)| {
-      let home = symbol::home_crate(&node.symbol);
-      let own = home.is_some_and(|home| workspace.contains(home));
-      let known = at >= workspace_items || own && node.role != Role::Counted;
-      known.then(|| symbol::readable(&node.symbol))
-    })
-    .collect()
-}
-
-/// Joins two copies of one item. Identical copies keep their digest.
-fn join(known: &mut Definition, other: Definition) {
-  if known.digest != other.digest {
-    known.digest = Digest::of_set([known.digest, other.digest]);
-    known.references.extend(other.references);
-  }
-
-  if other.role == Role::Counted {
-    known.role = Role::Counted;
-    known.source = other.source;
   }
 }
