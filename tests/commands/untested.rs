@@ -136,7 +136,11 @@ fn a_text_limits_the_functions_to_a_path_or_a_file() {
 fn a_failed_test_is_named_with_the_functions_that_it_alone_runs() {
   let project = Project::new();
   project.edit(CART, "price).sum()", "price).sum::<u32>() + 1");
-  assert!(!project.dissect(&["run"]).status.success());
+
+  // Without the option, the runner stops at the first failure, and the
+  // tests after it have no result.
+  let run = project.dissect(&["run", "--", "--no-fail-fast"]);
+  assert!(!run.status.success());
 
   let text = project.succeed(&["untested"]);
   assert!(text.contains("<shop::cart::Cart>::total\n"), "{text}");
