@@ -4,9 +4,19 @@ description: >-
   for a state that passed before
 
 inputs:
+  skip-tested:
+    description: >-
+      Set to `false` to start every shard, also when it passed on the same files
+      before
+    default: "true"
   shards:
     description: The number of machines
     default: "1"
+  name:
+    description: >-
+      A name for this set of options. Two jobs that test the same files in
+      different ways need different names
+    default: default
   ignore:
     description: >-
       Files that no build and no test reads, one Git pattern on each line, such
@@ -30,7 +40,9 @@ runs:
       shell: bash
       env:
         GH_TOKEN: ${{ github.token }}
+        SKIP_TESTED: ${{ inputs.skip-tested }}
         SHARDS: ${{ inputs.shards }}
+        NAME: ${{ inputs.name }}
         IGNORE: ${{ inputs.ignore }}
         SCRIPT: ${{ github.action_path }}/check.sh
-      run: '"$SCRIPT" "$SHARDS" "$IGNORE" | tee -a "$GITHUB_OUTPUT"'
+      run: '"$SCRIPT" | tee -a "$GITHUB_OUTPUT"'

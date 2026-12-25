@@ -31,11 +31,20 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:
-      chunks: ${{ steps.plan.outputs.chunks }}
-      finished: ${{ steps.plan.outputs.finished }}
+      chunks: ${{ steps.plan.outputs.chunks || '[]' }}
+      finished: >-
+        ${{ steps.check.outputs.shards == '[]' || steps.plan.outputs.finished }}
+      key: ${{ steps.check.outputs.key }}
     steps:
       - uses: actions/checkout@v7
+      - id: check
+        uses: ./actions/check
+        with:
+          name: demo
+          ignore: |
+            docs/**
       - id: plan
+        if: steps.check.outputs.shards != '[]'
         uses: ./actions/plan
         with:
           working-directory: demo
@@ -45,6 +54,10 @@ jobs:
           max-jobs: ${{ inputs.max-jobs || 3 }}
           all: ${{ inputs.all || false }}
           run-here: true
+      - if: steps.plan.outputs.finished == 'true'
+        uses: ./actions/passed
+        with:
+          key: ${{ steps.check.outputs.key }}
 
   run:
     name: Run
@@ -74,3 +87,6 @@ jobs:
       - uses: ./actions/merge
         with:
           working-directory: demo
+      - uses: ./actions/passed
+        with:
+          key: ${{ needs.plan.outputs.key }}

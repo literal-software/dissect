@@ -53,16 +53,28 @@ impl Repository {
 
   /// The key of the state and the shards that have to run.
   fn check(&self, event: &str) -> (String, String) {
+    self.check_with(event, "default", "true")
+  }
+
+  fn check_with(
+    &self,
+    event: &str,
+    name: &str,
+    skip_tested: &str,
+  ) -> (String, String) {
     self.git(&["add", "files"]);
     let tools = self.folder.path().join("tools");
     let path = std::env::var("PATH").unwrap();
     let path = format!("{}:{path}", tools.display());
 
     let output = Command::new(SCRIPT)
-      .args(["3", "files/docs/**"])
       .current_dir(self.folder.path())
       .env("PATH", path)
       .env("PASSED", self.folder.path().join("passed"))
+      .env("SKIP_TESTED", skip_tested)
+      .env("SHARDS", "3")
+      .env("NAME", name)
+      .env("IGNORE", "files/docs/**")
       .env("GITHUB_REPOSITORY", "owner/project")
       .env("GITHUB_EVENT_NAME", event)
       .output()
@@ -123,4 +135,32 @@ fn a_changed_file_counts_unless_it_is_ignored() {
 
   repository.write("files/lib.rs", "fn two() {}");
   assert_eq!(repository.check("pull_request").1, ALL);
+}
+
+#[test]
+fn every_shard_runs_when_the_check_is_off() {
+  if !Path::new(SCRIPT).exists() {
+    return;
+  }
+
+  let repository = Repository::new();
+  let (key, _) = repository.check("pull_request");
+  repository.pass(&key, &[1, 2, 3]);
+
+  let (_, shards) = repository.check_with("pull_request", "default", "false");
+  assert_eq!(shards, ALL);
+}
+
+#[test]
+fn another_set_of_options_has_its_own_state() {
+  if !Path::new(SCRIPT).exists() {
+    return;
+  }
+
+  let repository = Repository::new();
+  let (key, _) = repository.check("pull_request");
+  repository.pass(&key, &[1, 2, 3]);
+
+  let (_, shards) = repository.check_with("pull_request", "other", "true");
+  assert_eq!(shards, ALL);
 }

@@ -36,7 +36,7 @@ The run shows these checks:
 - **`tests / Save`**: saves the results for the next run, and fails when a test
   failed or did not run. Its name is the same for any number of parts, so a
   branch rule can require it. It is skipped only when every test passed in
-  `Plan`.
+  `Plan` or in an earlier run on the same files.
 
 | Input | Meaning | Default |
 | --- | --- | --- |
@@ -44,7 +44,14 @@ The run shows these checks:
 | `target-time` | How long the tests of one job may take, added up | `2m` |
 | `max-jobs` | The highest number of jobs | `8` |
 | `all` | Run every test | `false` |
+| `skip-tested` | Do nothing in a pull request when the tests passed on the same files before | `true` |
+| `ignore` | Files that no build and no test reads, for `skip-tested`. One Git pattern on each line | none |
 | `runs-on` | The runner of every job | `ubuntu-latest` |
+
+`Plan` first looks for an earlier run that passed on the same files in the last
+14 days, on any branch. When there is one, it stops after a few seconds. Set
+`skip-tested: false` to turn this off. The run then selects tests as usual, and
+`all: true` runs every test.
 
 ## Your own jobs (optional)
 
@@ -174,7 +181,7 @@ and saves its own results. No job of `run` or `merge` is necessary.
 ### Skip what already passed
 
 A second run on the same files starts every machine, only to find that nothing
-changed. A small job in front of the others can prevent it:
+changed. A small job in front of the others prevents it:
 
 ```yaml
 jobs:
@@ -217,13 +224,19 @@ jobs:
 - **Same files:** the check compares all files of the commit, except those of
   `ignore`. A shard is skipped when it passed on the same files in the last 14
   days, on any branch. After a failure, only the shards that failed start again.
+- **Turn it off:** `skip-tested: false` on `check` starts every shard. An
+  expression turns it off for some runs only, for example for a pull request
+  with a label:
+  `skip-tested: ${{ !contains(github.event.pull_request.labels.*.name, 'no-skip') }}`.
+- **`name`:** two jobs that test the same files with other options need two
+  names. Otherwise the check takes one for the other.
 - **`ignore`:** name only files that no build and no test reads. A file in
   `include_str!` is part of a build.
 - **Pull requests only:** each other event starts every shard. The main branch
   then takes over the records of the pull request and runs none of its tests
   again.
-- **One machine:** the check saves little without shards, because `plan` itself
-  compiles nothing when nothing changed.
+- **One machine:** no job in front is necessary. Use `check` as a step before
+  `plan`, as the ready-made workflow does.
 
 It needs the permission `actions: read`.
 
