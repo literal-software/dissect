@@ -150,7 +150,9 @@ process, so each test has its own record.
 
 `--runner cargo-test`, or `runner = "cargo-test"` in the settings, uses
 `cargo test`. It runs the tests of a program together, so `cargo dissect`
-selects whole programs.
+selects whole programs. An argument after `--` can leave out tests, for example
+a test name, `--skip` or `--list`. The record then stays the same. Options such
+as `--nocapture` and `--test-threads` leave out no test, so the run is recorded.
 
 Both leave out doc tests. Run them with `cargo test --doc`.
 
