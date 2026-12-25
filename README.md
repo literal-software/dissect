@@ -61,6 +61,8 @@ A test runs when one of these is true:
 
 Every test runs when the compiler or the build settings change. The profiles,
 the features and the version of a package in `Cargo.toml` are build settings.
+The lints and the fields that only a registry reads (`keywords`, `categories`,
+`documentation`, `publish` and `[badges]`) are not.
 
 Only a pass counts. A test that fails stays selected until it passes.
 

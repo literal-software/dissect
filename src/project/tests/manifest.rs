@@ -50,6 +50,45 @@ fn the_version_a_feature_and_a_profile_stay() {
 }
 
 #[test]
+fn the_fields_for_a_registry_are_left_out() {
+  let same = build_settings(MANIFEST).unwrap();
+  let version = "version = \"0.1.0\"";
+
+  for field in [
+    "keywords = [\"shop\"]",
+    "categories = [\"finance\"]",
+    "documentation = \"https://example.com\"",
+    "publish = false",
+  ] {
+    let with_field = format!("{version}\n{field}");
+    assert_eq!(settings_with(version, &with_field), same, "{field}");
+  }
+
+  let badges = "[badges]\nmaintenance = { status = \"none\" }\n\n[features]";
+  assert_eq!(settings_with("[features]", badges), same);
+}
+
+#[test]
+fn the_shared_fields_for_a_registry_are_left_out() {
+  let shared = "[workspace.package]\nedition = \"2024\"\n";
+  let same = build_settings(shared).unwrap();
+  let listed = format!("{shared}keywords = [\"shop\"]\npublish = false\n");
+
+  assert_eq!(build_settings(&listed).unwrap(), same);
+}
+
+#[test]
+fn a_field_that_a_build_can_read_stays() {
+  let same = build_settings(MANIFEST).unwrap();
+  let version = "version = \"0.1.0\"";
+
+  for field in ["description = \"A shop\"", "repository = \"https://x.y\""] {
+    let with_field = format!("{version}\n{field}");
+    assert_ne!(settings_with(version, &with_field), same, "{field}");
+  }
+}
+
+#[test]
 fn a_syntax_error_is_an_error() {
   assert!(build_settings("[package").is_err());
 }
