@@ -8,6 +8,7 @@ use std::time::Instant;
 
 use anyhow::Result;
 
+use super::counters::has_counters;
 use super::{PROFILE_FILE, status_of};
 use crate::process::exit_code;
 use crate::profile::executed;
@@ -19,6 +20,10 @@ use crate::record::{TestId, Trace};
 /// process runs, so a program that the test stops with a signal keeps them.
 const PROFILE_NAME: &str = "%p-%m%c.profraw";
 
+/// The name for a test program without counters, which cannot use the
+/// continuous mode. It has no test, so it starts no other program.
+const PROFILE_NAME_AT_EXIT: &str = "%p-%m.profraw";
+
 /// Runs a test with a profile folder of its own.
 pub(super) fn record(
   mut command: Command,
@@ -26,7 +31,7 @@ pub(super) fn record(
   session: &Path,
 ) -> Result<ExitCode> {
   let folder = tempfile::tempdir()?;
-  command.env(PROFILE_FILE, folder.path().join(PROFILE_NAME));
+  command.env(PROFILE_FILE, folder.path().join(profile_name(&command)));
 
   let start = Instant::now();
   let status = status_of(&mut command)?;
@@ -47,6 +52,14 @@ pub(super) fn record(
   .write_into(session)?;
 
   Ok(exit_code(status))
+}
+
+fn profile_name(command: &Command) -> &'static str {
+  if has_counters(Path::new(command.get_program())) {
+    PROFILE_NAME
+  } else {
+    PROFILE_NAME_AT_EXIT
+  }
 }
 
 /// The functions that the test ran, in all of its processes. A test that

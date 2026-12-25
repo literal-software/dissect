@@ -39,7 +39,9 @@ its own profile file. After the test, the file shows which functions ran, also
 in threads and in child processes. The record keeps their names and digests.
 
 A process writes its counts into its file while it runs. So a program that
-the test stops with a signal, such as a server, is in the record too.
+the test stops with a signal, such as a server, is in the record too. On
+Linux, a test program without a counted function cannot do this. It has no
+test, and it writes its file when it ends.
 
 Coverage counts the functions that you write. It does not count derived code,
 constants, or generic code from a dependency. For each counted function,
