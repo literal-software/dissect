@@ -58,6 +58,7 @@ pub(in crate::cli) fn choose_machines(
 
   // A shard without a record gets an equal share of all tests.
   if !unknown.is_empty() {
+    println!("{} of {total} without a record", count(unknown.len(), "shard"));
     let sources = project.known_sources();
     let files = sources.iter().map(String::as_str);
     let tests = count_tests(&project.workspace.root, files).div_ceil(total);
