@@ -96,11 +96,14 @@ impl Project {
   }
 
   /// The name of the build of all that the test programs share: the folder of
-  /// the build, the packages from outside the workspace and its own files.
+  /// the build, the packages from outside the workspace, its own files and
+  /// whether it has marks.
   pub fn libraries_name(&self) -> String {
     let environment = self.environment.digest();
     let dependencies = self.dependencies.digest();
-    let outside = Digest::of(format!("{environment} {dependencies} {FORMAT}"));
+    let has_marks = self.workspace.has_marks();
+    let outside =
+      Digest::of(format!("{environment} {dependencies} {FORMAT} {has_marks}"));
     let folder = self.workspace.data_folder_name();
 
     let settings = &self.workspace.settings;

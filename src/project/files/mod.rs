@@ -3,6 +3,7 @@
 //! A compiled file needs no entry here: the fingerprints cover it. Another
 //! file counts when the source code names it or when a setting asks for it.
 
+mod marks;
 mod modules;
 mod named;
 mod path;
@@ -16,6 +17,8 @@ use anyhow::{Context, Result};
 use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
 
+pub(crate) use marks::MARK;
+pub(super) use marks::has_mark;
 pub(crate) use modules::add_declared;
 pub(crate) use named::Named;
 use named::Naming;

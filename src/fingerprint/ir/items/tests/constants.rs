@@ -177,3 +177,14 @@ fn the_globals_of_the_coverage_are_skipped() {
 
   assert!(module.definitions().is_empty());
 }
+
+#[test]
+fn the_global_for_a_debugger_is_skipped() {
+  let scripts = concat!(
+    "@__rustc_debug_gdb_scripts_section__ = linkonce_odr unnamed_addr ",
+    "constant [34 x i8] c\"\\01gdb_load_rust_pretty_printers.py\\00\", ",
+    "section \".debug_gdb_scripts\", align 1",
+  );
+
+  assert!(constants(&[scripts]).definitions().is_empty());
+}

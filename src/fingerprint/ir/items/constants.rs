@@ -7,8 +7,13 @@ use super::content::{Content, ContentWriter};
 use crate::fingerprint::ir::tokens::{name_at_start, without_linkage};
 use crate::fingerprint::{Definition, Role, symbol};
 
-/// Prefixes of the globals that the coverage and the bitcode options add.
-const GENERATED: [&str; 7] = [
+/// The global that names the scripts for a debugger. Some platforms get it
+/// with each kind of debug information, and it has a section of its own.
+const DEBUGGER_SCRIPTS: &str = "__rustc_debug_gdb_scripts_section__";
+
+/// Prefixes of the globals that the coverage, the bitcode and the debug
+/// options add.
+const GENERATED: [&str; 8] = [
   "__profc_",
   "__profd_",
   "__profbm_",
@@ -16,6 +21,7 @@ const GENERATED: [&str; 7] = [
   "__llvm_",
   "llvm.",
   "rustc.embedded.",
+  DEBUGGER_SCRIPTS,
 ];
 
 /// The start of a panic position, up to the name of its file. The type comes

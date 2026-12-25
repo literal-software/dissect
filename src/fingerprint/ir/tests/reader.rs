@@ -45,6 +45,20 @@ fn a_function_knows_its_source_line() {
 }
 
 #[test]
+fn a_function_has_the_same_digest_without_debug_information() {
+  let lines = MODULE.lines().filter(|it| !it.contains("#dbg_"));
+  let without: Vec<_> = lines
+    .map(|line| line.replace(", !dbg !8", "").replace(" !dbg !7", ""))
+    .collect();
+  let capped = "_RNvC3app6capped";
+
+  assert_eq!(
+    digest_of(&without.join("\n"), capped),
+    digest_of(MODULE, capped)
+  );
+}
+
+#[test]
 fn a_changed_value_changes_only_its_function() {
   let edited = MODULE.replace("%x, 5", "%x, 6");
   let capped = "_RNvC3app6capped";

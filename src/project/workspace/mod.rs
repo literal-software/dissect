@@ -6,6 +6,7 @@ mod shard;
 mod targets;
 
 use std::path::{Path, PathBuf};
+use std::sync::OnceLock;
 
 use anyhow::{Context, Result};
 use cargo_metadata::{
@@ -17,6 +18,7 @@ pub(crate) use shard::Shard;
 
 use crate::fingerprint::Digest;
 
+use super::files::has_mark;
 use super::{Settings, host, relative};
 use targets::groups;
 
@@ -32,6 +34,7 @@ pub(crate) struct Workspace {
   shard: Option<Shard>,
   /// The test programs that the options name, if they do.
   programs: Option<Digest>,
+  has_marks: OnceLock<bool>,
   metadata: Metadata,
   folder: PathBuf,
 }
@@ -141,6 +144,7 @@ impl Workspace {
       targets: Vec::new(),
       shard: None,
       programs: has_names.then(|| Digest::of(format!("{programs:?}"))),
+      has_marks: OnceLock::new(),
       folder: folder.join(options.folder()).into(),
       metadata,
     })
@@ -159,6 +163,12 @@ impl Workspace {
     targets
       .map(|target| relative(&self.root, target.src_path.as_std_path()))
       .collect()
+  }
+
+  /// Whether a comment excludes code of the workspace from the selection. It
+  /// reads the source files once.
+  pub fn has_marks(&self) -> bool {
+    *self.has_marks.get_or_init(|| has_mark(self))
   }
 
   /// Whether the file is in a folder with tests, benches or examples of a

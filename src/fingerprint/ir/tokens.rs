@@ -7,7 +7,13 @@ pub(super) enum Token<'a> {
   Text(&'a [u8]),
   /// A reference to a global: the name after `@`, without its quotes.
   Global(&'a str),
+  /// The source line of the code before it. The separator before it belongs
+  /// to it too: `ret void, !dbg !7` is the same code as `ret void`.
+  DebugLocation,
 }
+
+/// How a reference to a source line starts. Its number follows.
+const DEBUG_LOCATION: &[u8] = b"!dbg !";
 
 /// Splits a line. It leaves out comments, metadata and attribute groups,
 /// because their numbers move when unrelated code changes.
@@ -30,6 +36,11 @@ impl<'a> Iterator for Tokens<'a> {
     loop {
       match *bytes.get(self.at)? {
         b';' => return None,
+        b'!' if bytes[self.at..].starts_with(DEBUG_LOCATION) => {
+          let number = self.at + DEBUG_LOCATION.len();
+          self.at = number + word_length(&bytes[number..]);
+          return Some(Token::DebugLocation);
+        }
         b'!' => self.at += 1 + word_length(&bytes[self.at + 1..]),
         b'#' if starts_with_digit(&bytes[self.at + 1..]) => {
           self.at += 1 + word_length(&bytes[self.at + 1..]);

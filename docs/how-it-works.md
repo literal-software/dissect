@@ -11,7 +11,8 @@ workspace crates. The wrapper adds these options to each call of `rustc`:
   optimized build gets one unit, because LLVM inlines code inside a unit: with
   several units, one change could move other code.
 - `-Cdebuginfo=line-tables-only`, to know the line of each function. A profile
-  without debug information gets none. `cargo dissect explain` then shows no
+  without debug information gets them only when the workspace has a
+  `// dissect: ignore` comment. Without them, `cargo dissect explain` shows no
   lines, and the build is faster.
 - The options of the continuous mode, so that the counts of a function stay
   when a signal stops its program. On Linux this is
