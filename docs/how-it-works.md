@@ -13,6 +13,10 @@ workspace crates. The wrapper adds these options to each call of `rustc`:
 - `-Cdebuginfo=line-tables-only`, to know the line of each function. A profile
   without debug information gets none. `cargo dissect explain` then shows no
   lines, and the build is faster.
+- The options of the continuous mode, so that the counts of a function stay
+  when a signal stops its program. On Linux this is
+  `-Cllvm-args=-runtime-counter-relocation`. On macOS the linker starts each
+  profile section of a program or of a dynamic library at a page.
 
 The wrapper reads the IR and keeps a summary: one digest for each function and
 constant, and the names that it refers to. Then it deletes the IR. Cargo
@@ -33,6 +37,9 @@ A digest leaves out the parts that do not change the result of a test:
 The test runner starts each test through `cargo dissect`, which gives the test
 its own profile file. After the test, the file shows which functions ran, also
 in threads and in child processes. The record keeps their names and digests.
+
+A process writes its counts into its file while it runs. So a program that
+the test stops with a signal, such as a server, is in the record too.
 
 Coverage counts the functions that you write. It does not count derived code,
 constants, or generic code from a dependency. For each counted function,

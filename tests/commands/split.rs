@@ -40,7 +40,7 @@ fn the_parts_of_a_plan_make_one_record() {
 
   let plan = fs::read(project.path("dissect-plan/plan.json")).unwrap();
   let plan: Value = serde_json::from_slice(&plan).unwrap();
-  assert_eq!(plan["selected"], 18);
+  assert_eq!(plan["selected"], 19);
   assert_eq!(plan["chunks"].as_array().unwrap().len(), 3);
 
   // The other machines have only the project and the plan.
@@ -75,7 +75,7 @@ fn a_plan_for_an_unchanged_project_builds_nothing() {
 
   let text = project.succeed(&[&["plan"][..], &record].concat());
   assert!(!project.path("target").exists());
-  assert_eq!(text, "Nothing changed. 18 tests up to date\n");
+  assert_eq!(text, "Nothing changed. 19 tests up to date\n");
   assert!(!run_part(&project, 1));
 
   let merged = project.succeed(&["merge"]);

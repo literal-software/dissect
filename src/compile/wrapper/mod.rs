@@ -1,5 +1,6 @@
 //! Runs in place of rustc for one workspace crate.
 
+mod continuous;
 mod crate_id;
 mod dependencies;
 mod invocation;
@@ -98,6 +99,7 @@ pub(crate) fn run(arguments: &[OsString], folder: &Path) -> Result<ExitCode> {
 /// The options that make rustc count each function and write its IR.
 fn options(invocation: &Invocation) -> Vec<&'static str> {
   let mut options = vec!["-Cinstrument-coverage", "--emit=llvm-ir"];
+  options.extend(continuous::options());
 
   // LLVM compiles the units in parallel. An optimized build inlines code only
   // inside a unit, so several units would let one change move other code.

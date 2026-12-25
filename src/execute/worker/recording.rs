@@ -13,6 +13,12 @@ use crate::process::exit_code;
 use crate::profile::executed;
 use crate::record::{TestId, Trace};
 
+/// The name of the profile of one process. The number of the process and
+/// the mark of its program keep apart the programs that the test starts. `%c`
+/// asks for the continuous mode: the counters are in the file while the
+/// process runs, so a program that the test stops with a signal keeps them.
+const PROFILE_NAME: &str = "%p-%m%c.profraw";
+
 /// Runs a test with a profile folder of its own.
 pub(super) fn record(
   mut command: Command,
@@ -20,7 +26,7 @@ pub(super) fn record(
   session: &Path,
 ) -> Result<ExitCode> {
   let folder = tempfile::tempdir()?;
-  command.env(PROFILE_FILE, folder.path().join("%p-%m.profraw"));
+  command.env(PROFILE_FILE, folder.path().join(PROFILE_NAME));
 
   let start = Instant::now();
   let status = status_of(&mut command)?;

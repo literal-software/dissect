@@ -1,6 +1,6 @@
 # Shop
 
-A workspace with 18 tests. The tests in [`commands`](../../commands/) change
+A workspace with 19 tests. The tests in [`commands`](../../commands/) change
 it.
 
 - [`Cargo.toml`](Cargo.toml): the workspace and its settings

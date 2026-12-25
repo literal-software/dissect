@@ -17,7 +17,7 @@ use crate::fingerprint::{Digest, Hasher};
 
 /// Raise it when the meaning of a fingerprint or of a record changes. Every
 /// project then runs all of its tests once.
-const RULES: &str = "2";
+const RULES: &str = "3";
 
 /// The environment variables that change how Cargo compiles.
 const BUILD_VARIABLES: [&str; 5] = [

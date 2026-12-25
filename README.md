@@ -239,7 +239,8 @@ database, and the commands for other CI systems.
 - **Outside services:** A changed database, network service or environment
   variable selects no test.
 - **Processes:** A program that a test starts is recorded when it is a part of
-  the workspace. It is not recorded when the test clears its environment.
+  the workspace, also when the test stops it with a signal. It is not recorded
+  when the test clears its environment.
 - **Panic positions:** The line number in a panic message is not compared.
 - **Cross-compilation:** `--target` is not supported.
 
