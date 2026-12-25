@@ -227,6 +227,10 @@ the same shard.
 The two jobs need the same compiler and the same `CARGO_PROFILE_*` and
 `RUSTFLAGS` variables. Otherwise the results of earlier runs do not count.
 
+A set of options can name its test programs, as in
+`-p api --lib --test routes`. No other program of the packages is then
+compiled.
+
 ### Skip what already passed
 
 `check` finds an earlier run that passed on the same files in the last 14 days,

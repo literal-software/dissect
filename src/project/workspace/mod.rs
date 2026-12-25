@@ -25,7 +25,7 @@ pub(crate) struct Workspace {
   /// The settings of the project.
   pub settings: Settings,
   /// The options that make Cargo compile only the test programs of this
-  /// machine. They are empty when one machine compiles all.
+  /// machine. They are empty when one machine compiles all of them.
   pub targets: Vec<String>,
   shard: Option<Shard>,
   metadata: Metadata,
@@ -61,6 +61,9 @@ impl Workspace {
 
     if let Some(shard) = options.shard {
       workspace.take(shard, options)?;
+    } else if !options.programs().is_empty() {
+      let groups = groups(&workspace.metadata, options)?.into_iter();
+      workspace.targets = groups.flat_map(|it| it.flags).collect();
     }
 
     Ok(workspace)

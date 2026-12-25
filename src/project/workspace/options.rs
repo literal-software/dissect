@@ -22,6 +22,14 @@ pub(crate) struct BuildOptions {
   #[arg(long, value_name = "NAME", requires = "workspace")]
   pub exclude: Vec<String>,
 
+  /// Test only the libraries, and the programs of `--test`
+  #[arg(long)]
+  pub lib: bool,
+
+  /// Test only this test program, and the libraries with `--lib`
+  #[arg(id = "program", long = "test", value_name = "NAME")]
+  pub test: Vec<String>,
+
   /// Enable these features
   #[arg(short = 'F', long, value_name = "NAMES")]
   pub features: Vec<String>,
@@ -63,6 +71,15 @@ impl BuildOptions {
     self.arguments("--cargo-profile")
   }
 
+  /// The options of the test programs that this build has. The list is empty
+  /// when it has all of them.
+  pub(super) fn programs(&self) -> Vec<Vec<String>> {
+    let library = self.lib.then(|| vec!["--lib".to_owned()]);
+    let tests = self.test.iter();
+    let tests = tests.map(|name| vec!["--test".to_owned(), name.clone()]);
+    library.into_iter().chain(tests).collect()
+  }
+
   /// A folder name for these options. Each set of options has its own build.
   /// The shards share it, because they compile the same libraries.
   pub(super) fn folder(&self) -> String {
@@ -78,10 +95,9 @@ impl BuildOptions {
     }
 
     let mut hasher = Hasher::default();
-    build
-      .for_cargo()
-      .iter()
-      .for_each(|argument| hasher.field(argument));
+    let programs = build.programs().into_iter().flatten();
+    let arguments = build.for_cargo().into_iter().chain(programs);
+    arguments.for_each(|argument| hasher.field(&argument));
     let digest: Digest = hasher.finish();
     digest.to_string()[..12].to_owned()
   }
