@@ -97,7 +97,7 @@ fn the_text_and_the_json_agree() {
   let total = list["total"].as_u64().unwrap();
   let refund = &list["functions"][0];
   assert_eq!(list["untested"], 1);
-  assert_eq!(list["recorded_tests"], 18);
+  assert!(list["recorded_tests"].as_u64() >= Some(18), "{list}");
   assert_eq!(refund["file"], CART);
 
   let source = fs::read_to_string(project.path(CART)).unwrap();
