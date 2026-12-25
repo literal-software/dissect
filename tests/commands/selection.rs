@@ -288,6 +288,12 @@ fn a_lint_and_a_comment_in_a_manifest_select_nothing() {
 }
 
 #[test]
+fn a_field_for_a_registry_in_a_manifest_selects_nothing() {
+  let listing = "keywords = [\"shop\"]\npublish = false\n\n[dependencies]";
+  check("shop/Cargo.toml", "[dependencies]", listing, &[]);
+}
+
+#[test]
 fn a_package_version_selects_everything() {
   let project = Project::recorded();
   project.edit("shop/Cargo.toml", "0.1.0", "0.1.1");

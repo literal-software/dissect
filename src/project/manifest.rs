@@ -8,8 +8,14 @@ use toml::{Table, Value};
 const DEPENDENCIES: [&str; 3] =
   ["dependencies", "dev-dependencies", "build-dependencies"];
 
-/// The content of a manifest without its dependencies, its lints and the
-/// settings of this tool. Comments and layout have no effect.
+/// The fields of a package that only a registry reads. No compiler option
+/// and no variable of a build carries them.
+const LISTING: [&str; 4] =
+  ["keywords", "categories", "documentation", "publish"];
+
+/// The content of a manifest without its dependencies, its lints, the
+/// fields for a registry and the settings of this tool. Comments and layout
+/// have no effect.
 ///
 /// # Errors
 ///
@@ -21,11 +27,13 @@ pub(super) fn build_settings(manifest: &str) -> Result<String> {
   // Both show in the source of the package that they replace.
   manifest.remove("patch");
   manifest.remove("replace");
+  manifest.remove("badges");
 
   for section in ["workspace", "package"] {
     if let Some(Value::Table(section)) = manifest.get_mut(section) {
       remove_unrelated(section);
       remove_own_settings(section);
+      remove_listing(section);
     }
   }
 
@@ -44,6 +52,20 @@ fn remove_unrelated(table: &mut Table) {
   }
 
   table.remove("lints");
+}
+
+/// Removes the fields for a registry from a package, and from the package
+/// fields that a workspace shares.
+fn remove_listing(section: &mut Table) {
+  for name in LISTING {
+    section.remove(name);
+  }
+
+  if let Some(Value::Table(shared)) = section.get_mut("package") {
+    for name in LISTING {
+      shared.remove(name);
+    }
+  }
 }
 
 /// The selection compares the effect of these settings.
