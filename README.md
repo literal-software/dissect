@@ -241,6 +241,8 @@ database, and the commands for other CI systems.
 - **Processes:** A program that a test starts is recorded when it is a part of
   the workspace. It is not recorded when the test clears its environment.
 - **Panic positions:** The line number in a panic message is not compared.
+  A `const` that has only a `.rs` file name and two `u32` numbers looks the
+  same, so a change of its numbers selects no test.
 - **Cross-compilation:** `--target` is not supported.
 
 Run every test from time to time, for example each night, with
