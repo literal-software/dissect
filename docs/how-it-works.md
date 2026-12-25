@@ -61,10 +61,15 @@ The records belong to tests, not to a commit. A run replaces the records of
 the tests that it ran. The others stay correct, because nothing that they used
 changed.
 
+For the same reason, two branches can share their results. With
+`--other-record-file`, a test runs only when neither record matches. Each
+record is compared alone, so a match never mixes two runs of a test. A test
+that failed in the first record always runs.
+
 ## Safety
 
 A tool that skips tests must not skip one that would fail. The repository
-checks this in three ways:
+checks this in four ways:
 
 - [`selection.rs`](../tests/commands/selection.rs) changes one thing at a time
   in a sample project: a constant, a static, a macro, a default method, a
@@ -73,5 +78,8 @@ checks this in three ways:
 - [`demo.rs`](../tests/commands/demo.rs) applies each change in
   [`demo/changes`](../demo/changes), runs every test, and checks that each test
   that fails was selected.
-- The same file puts bugs into the demo, one after another, and makes the same
-  check. More than a hundred of them break a test. CI runs it once a week.
+- [`branches.rs`](../tests/commands/branches.rs) does the same with the records
+  of two branches that changed different code.
+- [`demo.rs`](../tests/commands/demo.rs) also puts bugs into the demo, one after
+  another, and makes the same check. More than a hundred of them break a test.
+  CI runs it once a week.

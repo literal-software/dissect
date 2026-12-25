@@ -52,6 +52,11 @@ impl Bundle {
     folder.join("tests.tar.zst")
   }
 
+  /// The file with the record that the plan compared with the build.
+  pub fn record(folder: &Path) -> PathBuf {
+    folder.join("record")
+  }
+
   /// The chunk with this number, from 1.
   ///
   /// # Errors

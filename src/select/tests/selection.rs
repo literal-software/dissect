@@ -1,92 +1,6 @@
-use std::collections::HashSet;
-
 use super::super::Cause;
+use super::super::support::{BEFORE, Project, record, tests, trace};
 use super::*;
-use crate::fingerprint::{Definition, Digest, Index, Role, Summary};
-use crate::project::{Dependencies, Environment, Files, Named, Settings};
-use crate::record::Trace;
-
-/// A project with counted functions, each given as a name and its code.
-struct Project {
-  index: Index,
-  environment: Environment,
-  files: Files,
-  sources: HashSet<String>,
-  named: Named,
-  settings: Settings,
-}
-
-impl Project {
-  fn new(functions: &[(&str, &str)]) -> Self {
-    let definitions = functions
-      .iter()
-      .map(|(name, code)| Definition {
-        symbol: (*name).to_owned(),
-        digest: Digest::of(code),
-        references: Vec::new(),
-        role: Role::Counted,
-        source: None,
-      })
-      .collect();
-    let summary = Summary {
-      definitions,
-      unit: String::new(),
-      sources: Vec::new(),
-      millis: 0,
-    };
-
-    Self {
-      index: Index::new(vec![summary], &Dependencies::default()),
-      environment: Environment::default(),
-      files: Files::default(),
-      sources: HashSet::new(),
-      named: Named::default(),
-      settings: Settings::default(),
-    }
-  }
-
-  fn snapshot(&self) -> Snapshot<'_> {
-    Snapshot {
-      environment: &self.environment,
-      index: &self.index,
-      compile_millis: 0,
-      files: &self.files,
-      dependencies: Digest::of(""),
-      compiled: &self.sources,
-      sources: &self.sources,
-      named: &self.named,
-      settings: &self.settings,
-    }
-  }
-}
-
-fn tests(names: &[&str]) -> BTreeSet<TestId> {
-  names.iter().map(|name| TestId::new("app", name)).collect()
-}
-
-fn trace(test: &str, passed: bool, functions: &[&str]) -> Trace {
-  use crate::fingerprint::reference_of;
-
-  Trace {
-    test: TestId::new("app", test),
-    passed,
-    millis: 5,
-    functions: functions.iter().map(|it| reference_of(it)).collect(),
-  }
-}
-
-/// `one` ran `f`, `two` ran `f` and `g`, and `red` failed.
-fn record(project: &Project) -> Record {
-  let mut record = Record::default();
-  let traces = vec![
-    trace("one", true, &["f"]),
-    trace("two", true, &["f", "g"]),
-    trace("red", false, &["f"]),
-  ];
-
-  record.update(project.snapshot(), &tests(&["one", "two", "red"]), traces);
-  record
-}
 
 fn selected(record: &Record, project: &Project, names: &[&str]) -> Vec<String> {
   let selection = Selection::between(record, project.snapshot(), &tests(names));
@@ -96,8 +10,6 @@ fn selected(record: &Record, project: &Project, names: &[&str]) -> Vec<String> {
     .map(|test| test.name)
     .collect()
 }
-
-const BEFORE: [(&str, &str); 2] = [("f", "1"), ("g", "1")];
 
 #[test]
 fn an_unchanged_project_runs_only_the_failed_test() {

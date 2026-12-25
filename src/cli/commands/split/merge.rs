@@ -19,6 +19,10 @@ use crate::storage;
 pub(in crate::cli) fn merge(options: &MergeOptions) -> Result<ExitCode> {
   let bundle = match Plan::read(&options.plan)? {
     Plan::UpToDate(tests) => {
+      if let Some(file) = &options.record_file {
+        Record::read(&Bundle::record(&options.plan))?.write(file)?;
+      }
+
       println!("{}", up_to_date(tests));
       return Ok(ExitCode::SUCCESS);
     }
@@ -30,7 +34,7 @@ pub(in crate::cli) fn merge(options: &MergeOptions) -> Result<ExitCode> {
   let verdict = Verdict::of(&bundle, &traces);
 
   // Update the record before the verdict, so a failure loses nothing.
-  let mut record = Record::read(&record_file)?;
+  let mut record = Record::read(&Bundle::record(&options.plan))?;
   record.update(bundle.snapshot(), &bundle.all_tests, traces);
   record.settled = is_complete(&record, &bundle).then_some(bundle.state);
   record.write(&record_file)?;
