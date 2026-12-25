@@ -29,10 +29,15 @@ jobs:
   plan:
     name: Plan
     runs-on: ubuntu-latest
+    permissions: &replace
+      contents: read
+      # To delete the files that a newer one replaces.
+      actions: write
+      pull-requests: read
     timeout-minutes: 10
     outputs:
       machines: ${{ steps.plan.outputs.machines || '[]' }}
-      dependencies: ${{ steps.plan.outputs.dependencies }}
+      libraries: ${{ steps.plan.outputs.libraries }}
       key: ${{ steps.check.outputs.key }}
     steps:
       - uses: actions/checkout@v7
@@ -69,7 +74,7 @@ jobs:
           working-directory: demo
           options: --workspace --locked
           machine: ${{ matrix.machine }}
-          dependencies: ${{ needs.plan.outputs.dependencies }}
+          libraries: ${{ needs.plan.outputs.libraries }}
           all: ${{ inputs.all || false }}
 
   save:
@@ -80,10 +85,7 @@ jobs:
       && needs.plan.outputs.machines != '[]' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    permissions:
-      contents: read
-      # To delete the files that a newer one replaces.
-      actions: write
+    permissions: *replace
     steps:
       - uses: actions/checkout@v7
       - uses: ./actions/save

@@ -19,8 +19,6 @@ if [ "$2" = --silent ]; then
   [ ! -e "$here/refuse" ] && echo "${5#repos/o/r/actions/}" >> "$here/deleted"
 elif [[ $2 == *caches\?key=records-* ]]; then
   jq -r "$4" "$here/caches.json"
-elif [[ $2 == *caches* ]]; then
-  jq -r "$4" <<< '{"actions_caches": []}'
 else
   jq -r "$4" "$here/artifacts.json"
 fi
@@ -43,7 +41,7 @@ fn artifact(id: u32, name: &str, branch: &str, head: u32) -> String {
 }
 
 /// The files that the script deletes, and what it prints.
-fn deleted(event: &str, may_delete: bool) -> (Vec<String>, String) {
+fn deleted(artifacts_start: &str, may_delete: bool) -> (Vec<String>, String) {
   let folder = tempfile::tempdir().unwrap();
   let path = |name: &str| folder.path().join(name);
   let artifacts = [
@@ -69,9 +67,8 @@ fn deleted(event: &str, may_delete: bool) -> (Vec<String>, String) {
     .env("PATH", format!("{}:{programs}", folder.path().display()))
     .env("GITHUB_REPOSITORY", "o/r")
     .env("GITHUB_REF", "refs/pull/1/merge")
-    .env("GITHUB_EVENT_NAME", event)
-    .env("RECORDS", "records-")
-    .env("DEPENDENCIES", "packages-")
+    .env("CACHES", "records-")
+    .env("ARTIFACTS", artifacts_start)
     .env("BRANCH", "mine")
     .output()
     .unwrap();
@@ -84,18 +81,18 @@ fn deleted(event: &str, may_delete: bool) -> (Vec<String>, String) {
 
 #[test]
 fn the_newest_file_of_the_branch_stays() {
-  let (files, _) = deleted("pull_request", true);
+  let (files, _) = deleted("records-", true);
   assert_eq!(files, ["caches/2", "caches/1", "artifacts/1"]);
 }
 
 #[test]
-fn another_event_leaves_the_records_of_pull_requests() {
-  assert_eq!(deleted("push", true).0, ["caches/2", "caches/1"]);
+fn without_a_name_the_artifacts_stay() {
+  assert_eq!(deleted("", true).0, ["caches/2", "caches/1"]);
 }
 
 #[test]
 fn without_a_permission_nothing_fails() {
-  let (files, text) = deleted("pull_request", false);
+  let (files, text) = deleted("records-", false);
   assert!(files.is_empty());
   assert!(text.contains("cannot delete files"), "{text}");
 }

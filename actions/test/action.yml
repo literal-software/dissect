@@ -7,8 +7,8 @@ inputs:
   machine:
     description: The number of this machine, from the matrix
     required: true
-  dependencies:
-    description: The output `dependencies` of `actions/machines`
+  libraries:
+    description: The output `libraries` of `actions/machines`
     required: true
   name:
     description: The name that the plan has
@@ -42,13 +42,19 @@ runs:
         key: dissect-packages-${{ runner.os }}-${{ hashFiles('**/Cargo.lock') }}
         restore-keys: dissect-packages-${{ runner.os }}-
 
-    # Cargo compiles the packages again when GitHub has deleted this cache.
+    - id: libraries
+      shell: bash
+      env:
+        LIBRARIES: ${{ inputs.libraries }}
+      run: echo "folder=${LIBRARIES%%-*}" >> "$GITHUB_OUTPUT"
+
+    # Cargo compiles the libraries again when GitHub has deleted this cache.
     - uses: actions/cache/restore@v6
       with:
-        path: ${{ inputs.working-directory }}/target/dissect
+        path: ${{ inputs.working-directory }}/target/dissect/${{ steps.libraries.outputs.folder }}
         key: >-
-          dissect-dependencies-${{ runner.os }}-${{ runner.arch }}-${{
-          inputs.name }}-${{ inputs.dependencies }}
+          dissect-libraries-${{ runner.os }}-${{ runner.arch }}-${{
+          inputs.libraries }}
 
     - uses: actions/download-artifact@v8
       with:
@@ -73,10 +79,8 @@ runs:
 
         # One build of all programs keeps every processor busy. A program that
         # does not compile shows its error again in the run of its shard.
-        if [[ $shards == *" "* ]]; then
-          # shellcheck disable=SC2086 # Both are several words.
-          dissect-start/cargo-dissect dissect compile $OPTIONS $shards || true
-        fi
+        # shellcheck disable=SC2086 # Both are several words.
+        dissect-start/cargo-dissect dissect compile $OPTIONS $shards || true
 
         # A failed test must not stop the other shards.
         for shard in $shards; do

@@ -53,6 +53,11 @@ impl Invocation {
     self.links && !self.is_proc_macro && !is_build_script
   }
 
+  /// Whether the call makes a test program. Cargo gives it no type.
+  pub fn is_test_program(&self) -> bool {
+    self.links && !self.has_crate_type
+  }
+
   /// Whether LLVM optimizes the code.
   pub fn is_optimized(&self) -> bool {
     self.is_optimized
@@ -80,8 +85,7 @@ impl Invocation {
     format!("{}-{digest}", self.file_stem())
   }
 
-  /// The name of the unit in this package. Cargo gives a test program no
-  /// type.
+  /// The name of the unit in this package.
   pub fn unit(&self, package: &str) -> String {
     if self.has_crate_type {
       unit::crate_of(package, &self.crate_name, self.is_program)

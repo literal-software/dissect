@@ -1,4 +1,4 @@
-//! `cargo dissect machines`, `dependencies` and `compile`.
+//! `cargo dissect machines`, `libraries` and `compile`.
 
 use std::fs;
 use std::process::ExitCode;
@@ -7,13 +7,13 @@ use anyhow::Result;
 use serde::Serialize;
 
 use crate::cli::arguments::{
-  CompileOptions, DependenciesOptions, MachinesOptions,
+  CompileOptions, LibrariesOptions, MachinesOptions,
 };
 use crate::cli::state::Project;
-use crate::compile::build_dependencies;
+use crate::compile::restore_library_times;
 use crate::forecast::{Forecast, count_tests};
 use crate::plan::{Machine, Size, machines};
-use crate::project::{Shard, Workspace};
+use crate::project::Shard;
 use crate::report::count;
 
 /// The result for scripts and CI systems.
@@ -22,26 +22,27 @@ struct Document {
   /// The estimated number of affected tests.
   tests: usize,
   machines: Vec<Machine>,
-  /// The name of the build of the packages from outside the workspace.
-  dependencies: String,
+  /// The name of the build of all that the test programs share.
+  libraries: String,
 }
 
-/// Compiles the packages from outside the workspace.
-pub(in crate::cli) fn dependencies(
-  options: &DependenciesOptions,
+/// Compiles all that the test programs share.
+pub(in crate::cli) fn libraries(
+  options: &LibrariesOptions,
 ) -> Result<ExitCode> {
-  let workspace = Workspace::find(&options.build)?;
-  let packages = build_dependencies(&workspace, &options.build)?;
-  println!("{} from outside the workspace", count(packages, "package"));
+  Project::open(&options.common)?.compile_libraries()?;
+  println!("Compiled the libraries");
   Ok(ExitCode::SUCCESS)
 }
 
 /// Compiles the test programs of several shards. Cargo then works on all of
-/// them at the same time, and the run of each shard finds them.
+/// them at the same time, and the run of each shard finds them. It reuses the
+/// libraries that another machine compiled.
 pub(in crate::cli) fn compile(options: &CompileOptions) -> Result<ExitCode> {
   let mut project = Project::open(&options.common)?;
   let build = &options.common.build;
   project.workspace.take_all(&options.shards, build)?;
+  restore_library_times(&project.workspace)?;
   project.compile()?;
   Ok(ExitCode::SUCCESS)
 }
@@ -89,7 +90,7 @@ pub(in crate::cli) fn choose_machines(
   let document = Document {
     tests,
     machines: machines(shards, size),
-    dependencies: project.dependencies_state().to_string(),
+    libraries: project.libraries_name(),
   };
 
   report(&document);

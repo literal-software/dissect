@@ -5,8 +5,8 @@
 # run saves new ones, and only the newest is useful. The job needs the
 # permission `actions: write`. Without it, the files stay until they expire.
 #
-# The inputs are the variables RECORDS and DEPENDENCIES, the starts of the
-# names, and BRANCH.
+# The inputs are the variables CACHES and ARTIFACTS, the starts of the names,
+# and BRANCH. Without ARTIFACTS, only caches are deleted.
 set -euo pipefail
 
 repository=repos/$GITHUB_REPOSITORY
@@ -23,7 +23,7 @@ find_artifacts() {
   gh api "$repository/actions/artifacts?per_page=100" --jq "
     [.artifacts[]
       | select(.expired | not)
-      | select(.name | startswith(\"$RECORDS\"))
+      | select(.name | startswith(\"$ARTIFACTS\"))
       | select(.workflow_run | .head_branch == \"$BRANCH\"
           and .head_repository_id == .repository_id)
     ] | sort_by(.created_at) | reverse | .[].id"
@@ -43,9 +43,8 @@ delete_replaced() {
   done < <(tail -n +2)
 }
 
-find_caches "$RECORDS" | delete_replaced caches
-find_caches "$DEPENDENCIES" | delete_replaced caches
+find_caches "$CACHES" | delete_replaced caches
 
-if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+if [ -n "${ARTIFACTS:-}" ]; then
   find_artifacts | delete_replaced artifacts
 fi

@@ -1,11 +1,11 @@
-//! The options of `machines`, `dependencies` and `compile`.
+//! The options of `machines`, `libraries` and `compile`.
 
 use std::path::PathBuf;
 
 use clap::Args;
 
 use super::Common;
-use crate::project::{BuildOptions, Shard};
+use crate::project::Shard;
 
 /// The options of `machines`.
 #[derive(Debug, Args)]
@@ -30,12 +30,11 @@ pub(in crate::cli) struct MachinesOptions {
   pub out: Option<PathBuf>,
 }
 
-/// The options of `dependencies`.
+/// The options of `libraries`.
 #[derive(Debug, Args)]
-pub(in crate::cli) struct DependenciesOptions {
-  /// What to build
+pub(in crate::cli) struct LibrariesOptions {
   #[command(flatten)]
-  pub build: BuildOptions,
+  pub common: Common,
 }
 
 /// The options of `compile`.

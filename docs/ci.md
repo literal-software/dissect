@@ -157,9 +157,13 @@ jobs:
   plan:
     name: Plan
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: write
+      pull-requests: read
     outputs:
       machines: ${{ steps.plan.outputs.machines }}
-      dependencies: ${{ steps.plan.outputs.dependencies }}
+      libraries: ${{ steps.plan.outputs.libraries }}
     steps:
       - uses: actions/checkout@v7
       - id: plan
@@ -183,7 +187,7 @@ jobs:
         with:
           options: --workspace
           machine: ${{ matrix.machine }}
-          dependencies: ${{ needs.plan.outputs.dependencies }}
+          libraries: ${{ needs.plan.outputs.libraries }}
 
   save:
     name: Save
@@ -201,10 +205,11 @@ jobs:
 ```
 
 - **`machines`** chooses the number of machines before anything is compiled. It
-  also compiles the packages from outside the workspace, when no earlier run
-  saved them.
-- **`test`** compiles the workspace's own crates for its share of the test
-  programs, and runs the affected tests.
+  then compiles all that the test programs share: the packages from outside the
+  workspace, its libraries and its programs. It starts with the last saved
+  build, so only the changed crates are compiled.
+- **`test`** takes this build, compiles its share of the test programs, and runs
+  the affected tests.
 - **`save`** joins the results of all machines for the next run.
 
 `machines` starts one machine for each 100 affected tests, and at most 8.
@@ -312,10 +317,10 @@ cache of `main`.
 | The results of a pull request, and the notes of `check` | 14 days |
 | Caches | Until GitHub needs the space, or 7 days without use |
 
-GitHub cannot write into the file of an earlier run. So `save` stores a new
-one, and then deletes the results and the compiled packages that it replaces on
-the same branch. This needs the permission `actions: write` in that job only.
-Without it, the files stay until they expire.
+GitHub cannot write into the file of an earlier run. So `machines` stores a new
+build and `save` stores new results. Each one then deletes the files that it
+replaces on the same branch. This needs the permission `actions: write` in these
+two jobs only. Without it, the files stay until they expire.
 
 ## How a run is split
 
@@ -350,14 +355,15 @@ For several machines that compile, the commands are these:
 
 ```bash
 cargo dissect machines --max-machines 8 --records records --out machines.json
-cargo dissect dependencies
+cargo dissect libraries
 cargo dissect compile 1/8 4/8
 cargo dissect run --shard 1/8 --records records
 ```
 
 1. Run `machines` on the first machine. `machines.json` lists the shards of each
    machine.
-2. Run `dependencies` when no saved build exists, and copy `target/dissect` and
-   `records` to the others.
+2. Run `libraries`, and copy `target/dissect`, `records` and the program to the
+   others. The project and the program need the same path on each machine. Keep
+   `target/dissect` for the next run.
 3. Run `compile` with all shards of a machine, and then `run` for each of them.
 4. Copy the changed files in `records` back, and keep the folder between runs.

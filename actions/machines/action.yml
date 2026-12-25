@@ -1,7 +1,7 @@
 name: Plan
 description: >-
-  Chooses how many machines a change needs, and compiles the packages from
-  outside the workspace once for all of them
+  Chooses how many machines a change needs, and compiles the libraries once for
+  all of them
 
 inputs:
   name:
@@ -29,9 +29,9 @@ outputs:
       The numbers of the machines as a JSON list, for a matrix. It is `[]` when
       nothing changed
     value: ${{ steps.choose.outputs.machines }}
-  dependencies:
-    description: The name of the compiled packages, for `actions/test`
-    value: ${{ steps.choose.outputs.dependencies }}
+  libraries:
+    description: The name of the compiled libraries, for `actions/test`
+    value: ${{ steps.choose.outputs.libraries }}
 
 runs:
   using: composite
@@ -112,7 +112,10 @@ runs:
 
         {
           echo "machines=$(jq -c '[.machines[].number]' dissect-start/machines.json)"
-          echo "dependencies=$(jq -r .dependencies dissect-start/machines.json)"
+          libraries=$(jq -r .libraries dissect-start/machines.json)
+          echo "libraries=$libraries"
+          echo "packages=${libraries%-*}"
+          echo "folder=${libraries%%-*}"
         } >> "$GITHUB_OUTPUT"
 
     - if: steps.choose.outputs.machines != '[]'
@@ -124,36 +127,57 @@ runs:
         retention-days: 1
         overwrite: true
 
-    - if: steps.choose.outputs.machines != '[]'
+    # A push to the main branch often starts no machine. It still saves the
+    # libraries, because the next pull requests start with them.
+    - if: >-
+        steps.choose.outputs.machines != '[]' || github.event_name == 'push'
       id: compiled
       uses: actions/cache/restore@v6
       with:
-        path: ${{ inputs.working-directory }}/target/dissect
+        path: ${{ inputs.working-directory }}/target/dissect/${{ steps.choose.outputs.folder }}
         key: >-
-          dissect-dependencies-${{ runner.os }}-${{ runner.arch }}-${{
-          inputs.name }}-${{ steps.choose.outputs.dependencies }}
+          dissect-libraries-${{ runner.os }}-${{ runner.arch }}-${{
+          steps.choose.outputs.libraries }}
         lookup-only: true
 
+    # Cargo compiles only what is different from an older build.
     - if: >-
-        steps.choose.outputs.machines != '[]'
+        steps.compiled.outcome == 'success'
         && steps.compiled.outputs.cache-hit != 'true'
+      id: older
+      uses: actions/cache/restore@v6
+      with:
+        path: ${{ inputs.working-directory }}/target/dissect/${{ steps.choose.outputs.folder }}
+        key: ${{ steps.compiled.outputs.cache-primary-key }}
+        restore-keys: |
+          dissect-libraries-${{ runner.os }}-${{ runner.arch }}-${{ steps.choose.outputs.packages }}-
+          dissect-libraries-${{ runner.os }}-${{ runner.arch }}-${{ steps.choose.outputs.folder }}-
+
+    - if: steps.older.outcome == 'success'
       id: build
       shell: bash
       working-directory: ${{ inputs.working-directory }}
       env:
         OPTIONS: ${{ inputs.options }}
-        PROGRAM: ${{ runner.temp }}/dissect/bin/cargo-dissect
       run: |
-        # `--include-ignored` says how the tests run, not how they compile.
+        # The path of the program is a part of the build, so it must be the
+        # same as in `actions/test`.
         # shellcheck disable=SC2086 # The options are several words.
-        "$PROGRAM" dissect dependencies ${OPTIONS//--include-ignored/}
-        echo "built=true" >> "$GITHUB_OUTPUT"
+        dissect-start/cargo-dissect dissect libraries $OPTIONS
 
-    - if: steps.build.outputs.built == 'true'
+    - if: steps.build.outcome == 'success'
       uses: actions/cache/save@v6
       with:
-        path: ${{ inputs.working-directory }}/target/dissect
+        path: ${{ inputs.working-directory }}/target/dissect/${{ steps.choose.outputs.folder }}
         key: ${{ steps.compiled.outputs.cache-primary-key }}
+
+    - if: steps.build.outcome == 'success'
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        CACHES: dissect-libraries-${{ runner.os }}-${{ runner.arch }}-${{ steps.choose.outputs.folder }}-
+        SCRIPT: ${{ github.action_path }}/../save/delete-replaced.sh
+      run: '"$SCRIPT"'
 
     - if: steps.packages.outputs.cache-hit != 'true'
       uses: actions/cache/save@v6

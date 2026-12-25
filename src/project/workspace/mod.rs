@@ -15,6 +15,8 @@ use cargo_metadata::{
 pub(crate) use options::BuildOptions;
 pub(crate) use shard::Shard;
 
+use crate::fingerprint::Digest;
+
 use super::{Settings, host, relative};
 use targets::groups;
 
@@ -28,6 +30,8 @@ pub(crate) struct Workspace {
   /// machine. They are empty when one machine compiles all of them.
   pub targets: Vec<String>,
   shard: Option<Shard>,
+  /// The test programs that the options name, if they do.
+  programs: Option<Digest>,
   metadata: Metadata,
   folder: PathBuf,
 }
@@ -128,12 +132,15 @@ impl Workspace {
     let folder = metadata.target_directory.join("dissect");
     let mut settings = Settings::read(&metadata)?;
     settings.function_names |= options.function_names;
+    let programs = options.programs();
+    let has_names = !programs.is_empty();
 
     Ok(Self {
       root: metadata.workspace_root.clone().into(),
       settings,
       targets: Vec::new(),
       shard: None,
+      programs: has_names.then(|| Digest::of(format!("{programs:?}"))),
       folder: folder.join(options.folder()).into(),
       metadata,
     })
@@ -152,6 +159,20 @@ impl Workspace {
     targets
       .map(|target| relative(&self.root, target.src_path.as_std_path()))
       .collect()
+  }
+
+  /// Whether the file is in a folder with tests, benches or examples of a
+  /// package. No library contains it.
+  pub fn is_beside_library(&self, path: &str) -> bool {
+    let path = self.root.join(path);
+    let members = self.members();
+    let mut folders = members.iter().filter_map(|it| it.manifest_path.parent());
+
+    folders.any(|folder| {
+      ["tests", "benches", "examples"]
+        .iter()
+        .any(|name| path.starts_with(folder.as_std_path().join(name)))
+    })
   }
 
   /// What the build contains: the options of the shard, and the first source
@@ -224,6 +245,12 @@ impl Workspace {
     self.metadata.target_directory.as_std_path()
   }
 
+  /// The name of the folder with all data for this set of build options.
+  pub fn data_folder_name(&self) -> String {
+    let name = self.folder.file_name().unwrap_or_default();
+    name.to_string_lossy().into_owned()
+  }
+
   /// The folder with all data for this set of build options.
   pub fn data_folder(&self) -> &Path {
     &self.folder
@@ -246,10 +273,22 @@ impl Workspace {
     self.summary_folder().join("environment")
   }
 
+  /// The file that shows that a crate did not compile, in a build that leaves
+  /// out the test programs.
+  pub fn failure_file(&self) -> PathBuf {
+    self.folder.join("failed")
+  }
+
   /// The file with the content that the last build saw. A build of another
   /// shard leaves the programs of this one as they are.
   pub fn contents_file(&self) -> PathBuf {
     self.file_of_shard("contents")
+  }
+
+  /// The file with the content that the build of the shared libraries saw. It
+  /// exists only while no other build changed the folder.
+  pub fn library_contents_file(&self) -> PathBuf {
+    self.folder.join("library-contents")
   }
 
   /// The file with the record of each test.
@@ -259,10 +298,10 @@ impl Workspace {
 
   fn file_of_shard(&self, name: &str) -> PathBuf {
     let folder = &self.folder;
-    match self.shard {
-      Some(shard) => folder.join(format!("{name}-{}", shard.file_name())),
-      None => folder.join(name),
-    }
+    let shard = self.shard.map(|it| format!("-{}", it.file_name()));
+    let programs = self.programs.map(|it| format!("-{}", it.short()));
+    let [shard, programs] = [shard, programs].map(Option::unwrap_or_default);
+    folder.join(format!("{name}{programs}{shard}"))
   }
 }
 

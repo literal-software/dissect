@@ -1,9 +1,9 @@
 //! Builds the tests and joins the summaries of all crates.
 
 mod cargo;
+mod libraries;
 mod marks;
 mod native;
-mod outside;
 mod program;
 mod prune;
 mod reuse;
@@ -13,10 +13,10 @@ use std::collections::HashSet;
 
 use anyhow::Result;
 
-pub(crate) use outside::build_dependencies;
+pub(crate) use libraries::build_libraries;
 pub(crate) use program::Program;
 pub(crate) use prune::prune;
-pub(crate) use reuse::restore_times;
+pub(crate) use reuse::{restore_library_times, restore_times};
 pub(crate) use setup::instrument;
 
 use super::summaries;
@@ -24,7 +24,7 @@ use crate::fingerprint::Index;
 use crate::project::{
   BuildOptions, Dependencies, Environment, Workspace, add_declared,
 };
-use cargo::compile;
+use cargo::{Units, compile};
 use marks::Marks;
 use reuse::remember;
 use setup::prepare;
@@ -57,7 +57,9 @@ pub(crate) fn build(
 ) -> Result<Build> {
   prepare(workspace, environment, dependencies)?;
 
-  let output = remember(workspace, || compile(workspace, options))?;
+  let output = remember(workspace, &workspace.contents_file(), || {
+    compile(workspace, options, Units::Tests)
+  })?;
   let mut summaries = summaries::read_all(&workspace.summary_folder())?;
 
   // The folder also has the programs of other shards.

@@ -30,8 +30,27 @@ type Contents = BTreeMap<PathBuf, Digest>;
 ///
 /// Returns an error when a file cannot be read or changed.
 pub(crate) fn restore_times(workspace: &Workspace) -> Result<()> {
-  let built: Contents =
-    storage::read(&workspace.contents_file()).unwrap_or_default();
+  restore(workspace, &workspace.contents_file())
+}
+
+/// Does the same for libraries that another machine compiled. Without them,
+/// the files keep their times.
+///
+/// # Errors
+///
+/// Returns an error when a file cannot be read or changed.
+pub(crate) fn restore_library_times(workspace: &Workspace) -> Result<()> {
+  let file = workspace.library_contents_file();
+
+  if file.exists() {
+    restore(workspace, &file)?;
+  }
+
+  Ok(())
+}
+
+fn restore(workspace: &Workspace, file: &Path) -> Result<()> {
+  let built: Contents = storage::read(file).unwrap_or_default();
   let now = SystemTime::now();
 
   read(workspace)?
@@ -48,25 +67,28 @@ pub(crate) fn restore_times(workspace: &Workspace) -> Result<()> {
     })
 }
 
-/// Runs a build and keeps the content that it saw. After a failed build,
-/// some crates are new and others are not, so nothing is kept.
+/// Runs a build and keeps the content that it saw in the file. After a failed
+/// build, some crates are new and others are not, so nothing is kept.
 ///
 /// # Errors
 ///
 /// Returns the error of the build, or an error when a file cannot be read.
 pub(super) fn remember<T>(
   workspace: &Workspace,
+  file: &Path,
   build: impl FnOnce() -> Result<T>,
 ) -> Result<T> {
-  let file = workspace.contents_file();
   let contents = read(workspace)?;
 
-  if file.exists() {
-    fs::remove_file(&file)?;
+  // The build can also change the libraries.
+  for old in [file, &workspace.library_contents_file()] {
+    if old.exists() {
+      fs::remove_file(old)?;
+    }
   }
 
   let output = build()?;
-  storage::write(&file, &contents)?;
+  storage::write(file, &contents)?;
   Ok(output)
 }
 

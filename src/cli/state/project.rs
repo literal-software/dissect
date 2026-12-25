@@ -7,7 +7,7 @@ use anyhow::Result;
 
 use super::Analysis;
 use crate::cli::arguments::Common;
-use crate::compile::{Build, build};
+use crate::compile::{Build, build, build_libraries};
 use crate::execute::Execution;
 use crate::fingerprint::Digest;
 use crate::forecast::{Forecast, Present};
@@ -94,12 +94,28 @@ impl Project {
     Ok(Forecast::between(&self.record, &present))
   }
 
-  /// One digest for the build of the packages from outside the workspace.
-  pub fn dependencies_state(&self) -> Digest {
+  /// The name of the build of all that the test programs share: the folder of
+  /// the build, the packages from outside the workspace and its own files.
+  pub fn libraries_name(&self) -> String {
     let environment = self.environment.digest();
     let dependencies = self.dependencies.digest();
-    let options = self.common.build.for_cargo();
-    Digest::of(format!("{environment} {dependencies} {options:?}"))
+    let outside = Digest::of(format!("{environment} {dependencies}"));
+    let folder = self.workspace.data_folder_name();
+
+    let settings = &self.workspace.settings;
+    let files = self.files.relevant(settings, &self.known_sources());
+    let files = files.only(|path| !self.workspace.is_beside_library(path));
+    format!("{folder}-{}-{}", outside.short(), files.digest().short())
+  }
+
+  /// Builds all that the test programs share.
+  pub fn compile_libraries(&self) -> Result<()> {
+    build_libraries(
+      &self.workspace,
+      &self.environment,
+      &self.dependencies,
+      &self.common.build,
+    )
   }
 
   /// Builds the tests.

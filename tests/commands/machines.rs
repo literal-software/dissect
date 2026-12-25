@@ -1,6 +1,9 @@
 //! Chooses the machines before a build.
 
+use std::collections::BTreeMap;
 use std::fs;
+use std::path::{Path, PathBuf};
+use std::time::SystemTime;
 
 use serde_json::Value;
 
@@ -16,7 +19,7 @@ fn machines(project: &Project, more: &[&str]) -> (Vec<String>, u64) {
   let text = fs::read_to_string(project.path("machines.json")).unwrap();
   fs::remove_file(project.path("machines.json")).unwrap();
   let result: Value = serde_json::from_str(&text).unwrap();
-  assert!(result["dependencies"].is_string(), "{text}");
+  assert!(result["libraries"].is_string(), "{text}");
   let machines = result["machines"].as_array().unwrap().iter();
   let shards = machines.map(|it| it["shards"].as_str().unwrap().to_owned());
   (shards.collect(), result["tests"].as_u64().unwrap())
@@ -82,12 +85,64 @@ fn one_build_makes_the_programs_of_several_shards() {
 }
 
 #[test]
-fn the_packages_from_outside_compile_alone() {
+fn the_libraries_compile_once_for_all_shards() {
   let project = Project::new();
-  let text = project.succeed(&["dependencies", "--workspace"]);
-  assert!(text.contains("from outside the workspace"), "{text}");
+  project.succeed(&["libraries", "--workspace"]);
 
-  // The build of the tests compiles the crates that were refused.
-  project.succeed(&["run", "--workspace"]);
-  assert!(project.selected_by(&["--workspace"]).is_empty());
+  let before = libraries(&project.path("target/dissect"));
+  assert!(!before.is_empty());
+
+  // The other machine has a new checkout.
+  project.touch();
+  project.succeed(&["compile", "--workspace", "1/3", "2/3", "3/3"]);
+  assert_eq!(libraries(&project.path("target/dissect")), before);
+
+  // Another set of test programs takes the same libraries.
+  project.succeed(&["compile", "--workspace", "--test", "cart", "1/1"]);
+  assert_eq!(libraries(&project.path("target/dissect")), before);
+
+  // A run after a new build of the libraries compiles the changed tests.
+  project.edit(
+    "shop/src/cart.rs",
+    "price).sum()",
+    "price).sum::<u32>() + 1",
+  );
+  project.succeed(&["libraries", "--workspace"]);
+  assert_ne!(libraries(&project.path("target/dissect")), before);
+  let shards = ["compile", "--workspace", "1/3", "2/3", "3/3"];
+  project.succeed(&shards);
+  assert!(!project.dissect(&["run", "--workspace"]).status.success());
+}
+
+#[test]
+fn a_library_that_does_not_compile_is_an_error() {
+  let project = Project::new();
+  project.succeed(&["libraries", "--workspace"]);
+  project.edit("shop/src/cart.rs", "price).sum()", "price).total()");
+
+  let output = project.dissect(&["libraries", "--workspace"]);
+  let errors = String::from_utf8(output.stderr).unwrap();
+  assert!(!output.status.success());
+  assert!(errors.contains("no method named `total`"), "{errors}");
+
+  // The old library must not count for the new content.
+  let output = project.dissect(&["compile", "--workspace", "1/1"]);
+  assert!(!output.status.success());
+}
+
+/// Each compiled library in the folder, with the time of its build.
+fn libraries(folder: &Path) -> BTreeMap<PathBuf, SystemTime> {
+  let mut found = BTreeMap::new();
+
+  for entry in fs::read_dir(folder).unwrap() {
+    let path = entry.unwrap().path();
+
+    if path.is_dir() {
+      found.extend(libraries(&path));
+    } else if path.extension().is_some_and(|it| it == "rlib") {
+      found.insert(path.clone(), path.metadata().unwrap().modified().unwrap());
+    }
+  }
+
+  found
 }

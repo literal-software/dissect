@@ -81,9 +81,12 @@ impl BuildOptions {
   }
 
   /// A folder name for these options. Each set of options has its own build.
-  /// The shards share it, because they compile the same libraries.
+  /// The shards share it, because they compile the same libraries. So do the
+  /// options that name test programs.
   pub(super) fn folder(&self) -> String {
     let build = Self {
+      lib: false,
+      test: Vec::new(),
       shard: None,
       locked: false,
       function_names: false,
@@ -95,9 +98,10 @@ impl BuildOptions {
     }
 
     let mut hasher = Hasher::default();
-    let programs = build.programs().into_iter().flatten();
-    let arguments = build.for_cargo().into_iter().chain(programs);
-    arguments.for_each(|argument| hasher.field(&argument));
+    build
+      .for_cargo()
+      .iter()
+      .for_each(|argument| hasher.field(argument));
     let digest: Digest = hasher.finish();
     digest.to_string()[..12].to_owned()
   }

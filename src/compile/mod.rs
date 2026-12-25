@@ -11,5 +11,6 @@ mod unit;
 pub(crate) mod wrapper;
 
 pub(crate) use build::{
-  Build, Program, build, build_dependencies, instrument, prune, restore_times,
+  Build, Program, build, build_libraries, instrument, prune,
+  restore_library_times, restore_times,
 };

@@ -60,8 +60,10 @@ runs:
     - shell: bash
       env:
         GH_TOKEN: ${{ github.token }}
-        RECORDS: dissect-records-${{ runner.os }}-${{ inputs.name }}-
-        DEPENDENCIES: dissect-dependencies-${{ runner.os }}-${{ runner.arch }}-${{ inputs.name }}-
+        CACHES: dissect-records-${{ runner.os }}-${{ inputs.name }}-
+        ARTIFACTS: >-
+          ${{ github.event_name == 'pull_request'
+          && format('dissect-records-{0}-{1}-', runner.os, inputs.name) || '' }}
         BRANCH: ${{ github.head_ref || github.ref_name }}
         SCRIPT: ${{ github.action_path }}/delete-replaced.sh
       run: '"$SCRIPT"'

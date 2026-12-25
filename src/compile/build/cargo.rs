@@ -1,6 +1,7 @@
 //! Runs Cargo and collects what it made.
 
 use std::collections::{HashMap, HashSet};
+use std::fs::File;
 use std::io::{BufRead, BufReader};
 use std::process::{Command, Stdio};
 
@@ -12,6 +13,7 @@ use super::program::Program;
 use super::prune::identities;
 use super::setup::instrument;
 use crate::compile::unit;
+use crate::compile::wrapper::SHARED_ONLY;
 use crate::fingerprint::Summary;
 use crate::project::{BuildOptions, Workspace};
 
@@ -27,28 +29,49 @@ pub(super) struct Output {
   pub crates: HashSet<String>,
 }
 
-/// Compiles the tests.
+/// What Cargo has to compile.
+pub(super) enum Units {
+  /// The test programs, with all that they use.
+  Tests,
+  /// Only what the test programs use. The file gets the text of Cargo.
+  Shared(File),
+}
+
+/// Compiles the tests, or only what they use.
+///
+/// Cargo has no option for the second case. So the wrapper refuses each test
+/// program, and Cargo goes on with the rest. The caller has to look for other
+/// errors.
 pub(super) fn compile(
   workspace: &Workspace,
   options: &BuildOptions,
+  units: Units,
 ) -> Result<Output> {
   let mut command = Command::new("cargo");
   command
-    .args([
-      "test",
-      "--no-run",
-      "--message-format=json-render-diagnostics",
-    ])
+    .args(match units {
+      Units::Tests => ["test", "--no-run"].as_slice(),
+      Units::Shared(_) => &["build", "--tests", "--keep-going"],
+    })
+    .arg("--message-format=json-render-diagnostics")
     .args(options.for_cargo())
     .args(&workspace.targets)
     .stdout(Stdio::piped());
   instrument(&mut command, workspace)?;
 
+  let is_complete = matches!(units, Units::Tests);
+
+  if let Units::Shared(text) = units {
+    command.stderr(text);
+    command.env(SHARED_ONLY, workspace.failure_file());
+  }
+
   let mut cargo = command.spawn().context("cannot start cargo")?;
   let stdout = cargo.stdout.take().context("cargo has no output")?;
   let output = read_messages(workspace, BufReader::new(stdout));
 
-  ensure!(cargo.wait()?.success(), "the tests do not compile");
+  let is_built = cargo.wait()?.success() || !is_complete;
+  ensure!(is_built, "the tests do not compile");
   output
 }
 
