@@ -7,7 +7,7 @@ use anyhow::Result;
 
 use super::Analysis;
 use crate::cli::arguments::Common;
-use crate::compile::build;
+use crate::compile::{Build, build};
 use crate::execute::Execution;
 use crate::fingerprint::Digest;
 use crate::forecast::{Forecast, Present};
@@ -102,14 +102,19 @@ impl Project {
     Digest::of(format!("{environment} {dependencies} {options:?}"))
   }
 
-  /// Builds the tests and lists them.
-  pub fn analyze(self) -> Result<Analysis> {
-    let build = build(
+  /// Builds the tests.
+  pub fn compile(&self) -> Result<Build> {
+    build(
       &self.workspace,
       &self.environment,
       &self.dependencies,
       &self.common.build,
-    )?;
+    )
+  }
+
+  /// Builds the tests and lists them.
+  pub fn analyze(self) -> Result<Analysis> {
+    let build = self.compile()?;
     let tests = self.execution(&[]).list(&build.programs)?;
     let settings = &self.workspace.settings;
     let relevant = self.files.relevant(settings, &build.sources);

@@ -78,6 +78,28 @@ impl Workspace {
     Ok(())
   }
 
+  /// Leaves only the test programs of several shards.
+  ///
+  /// # Errors
+  ///
+  /// Returns an error when there are fewer groups of programs than shards.
+  pub fn take_all(
+    &mut self,
+    shards: &[Shard],
+    options: &BuildOptions,
+  ) -> Result<()> {
+    let mut targets = Vec::new();
+
+    for shard in shards {
+      self.take(*shard, options)?;
+      targets.append(&mut self.targets);
+    }
+
+    self.targets = targets;
+    self.shard = None;
+    Ok(())
+  }
+
   /// The number of groups that shards can divide.
   ///
   /// # Errors

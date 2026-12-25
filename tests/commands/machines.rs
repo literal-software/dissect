@@ -70,6 +70,18 @@ fn the_machines_follow_the_affected_tests() {
 }
 
 #[test]
+fn one_build_makes_the_programs_of_several_shards() {
+  let project = Project::new();
+  project.succeed(&["compile", "--workspace", "1/3", "3/3"]);
+
+  for shard in ["1/3", "3/3"] {
+    let output = project.dissect(&["status", "--workspace", "--shard", shard]);
+    let errors = String::from_utf8(output.stderr).unwrap();
+    assert!(output.status.success() && !errors.contains("Compiling"));
+  }
+}
+
+#[test]
 fn the_packages_from_outside_compile_alone() {
   let project = Project::new();
   let text = project.succeed(&["dependencies", "--workspace"]);

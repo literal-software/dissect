@@ -1,4 +1,4 @@
-//! `cargo dissect machines` and `cargo dissect dependencies`.
+//! `cargo dissect machines`, `dependencies` and `compile`.
 
 use std::fs;
 use std::process::ExitCode;
@@ -6,7 +6,9 @@ use std::process::ExitCode;
 use anyhow::Result;
 use serde::Serialize;
 
-use crate::cli::arguments::{DependenciesOptions, MachinesOptions};
+use crate::cli::arguments::{
+  CompileOptions, DependenciesOptions, MachinesOptions,
+};
 use crate::cli::state::Project;
 use crate::compile::build_dependencies;
 use crate::forecast::{Forecast, count_tests};
@@ -34,6 +36,16 @@ pub(in crate::cli) fn dependencies(
   Ok(ExitCode::SUCCESS)
 }
 
+/// Compiles the test programs of several shards. Cargo then works on all of
+/// them at the same time, and the run of each shard finds them.
+pub(in crate::cli) fn compile(options: &CompileOptions) -> Result<ExitCode> {
+  let mut project = Project::open(&options.common)?;
+  let build = &options.common.build;
+  project.workspace.take_all(&options.shards, build)?;
+  project.compile()?;
+  Ok(ExitCode::SUCCESS)
+}
+
 /// Chooses the machines for a run. It compiles nothing.
 pub(in crate::cli) fn choose_machines(
   options: &MachinesOptions,
@@ -58,7 +70,10 @@ pub(in crate::cli) fn choose_machines(
 
   // A shard without a record gets an equal share of all tests.
   if !unknown.is_empty() {
-    println!("{} of {total} without a record", count(unknown.len(), "shard"));
+    println!(
+      "{} of {total} without a record",
+      count(unknown.len(), "shard")
+    );
     let sources = project.known_sources();
     let files = sources.iter().map(String::as_str);
     let tests = count_tests(&project.workspace.root, files).div_ceil(total);

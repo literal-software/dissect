@@ -71,6 +71,13 @@ runs:
           dissect-start/machines.json)
         result=0
 
+        # One build of all programs keeps every processor busy. A program that
+        # does not compile shows its error again in the run of its shard.
+        if [[ $shards == *" "* ]]; then
+          # shellcheck disable=SC2086 # Both are several words.
+          dissect-start/cargo-dissect dissect compile $OPTIONS $shards || true
+        fi
+
         # A failed test must not stop the other shards.
         for shard in $shards; do
           echo "::group::Shard $shard"

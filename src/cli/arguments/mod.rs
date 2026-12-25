@@ -11,7 +11,9 @@ use clap::{Args, Parser, Subcommand};
 
 pub(super) use common::Common;
 pub(super) use inspect::{ExplainOptions, StatusOptions};
-pub(super) use prepare::{DependenciesOptions, MachinesOptions};
+pub(super) use prepare::{
+  CompileOptions, DependenciesOptions, MachinesOptions,
+};
 pub(super) use run::{RecordOptions, RunOptions};
 pub(super) use split::{MergeOptions, PlanOptions};
 
@@ -47,6 +49,8 @@ pub(super) enum Command {
   Machines(MachinesOptions),
   /// Compile only the packages from outside the workspace
   Dependencies(DependenciesOptions),
+  /// Compile the test programs of several shards together
+  Compile(CompileOptions),
   /// Build once and split the affected tests for several machines
   Plan(PlanOptions),
   /// Merge the results of all machines into the record

@@ -30,6 +30,7 @@ pub(crate) fn run() -> Result<ExitCode> {
     Command::Explain(options) => commands::explain(&options),
     Command::Machines(options) => commands::choose_machines(&options),
     Command::Dependencies(options) => commands::dependencies(&options),
+    Command::Compile(options) => commands::compile(&options),
     Command::Plan(options) => commands::plan(&options),
     Command::Merge(options) => commands::merge(&options),
   }
