@@ -13,4 +13,5 @@ Each test copies a sample project, changes it and runs a command.
 - [`shard.rs`](shard.rs): several machines that compile at the same time
 - [`machines.rs`](machines.rs): the choice of the machines before a build
 - [`timings.rs`](timings.rs): the time of each phase of a command
+- [`untested.rs`](untested.rs): the functions that no recorded test ran
 - [`demo.rs`](demo.rs): checks on the demo that no test is missed

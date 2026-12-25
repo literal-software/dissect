@@ -4,10 +4,11 @@ use anyhow::Result;
 
 use super::Project;
 use crate::compile::Build;
+use crate::coverage::{Inputs, Untested};
 use crate::execute::Tests;
 use crate::fingerprint::Digest;
 use crate::plan::{Bundle, Chunk};
-use crate::project::{Files, Named};
+use crate::project::{Files, Named, TestCode, relative};
 use crate::record::{Snapshot, Trace};
 use crate::report::Words;
 use crate::select::Selection;
@@ -54,6 +55,20 @@ impl Analysis {
       record: &self.project.record,
       index: &self.build.index,
     }
+  }
+
+  /// Finds the functions that no recorded test ran.
+  pub fn untested(&self, limit: Option<&str>) -> Untested {
+    let workspace = &self.project.workspace;
+    let inputs = Inputs {
+      record: &self.project.record,
+      index: &self.build.index,
+      tests: &self.tests,
+      test_code: &TestCode::read(workspace, &self.build.sources),
+      macro_crates: &workspace.macro_crates(),
+      target_folder: &relative(&workspace.root, workspace.target_folder()),
+    };
+    Untested::find(inputs, limit)
   }
 
   /// Packs the state for other machines.

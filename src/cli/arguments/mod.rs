@@ -11,7 +11,7 @@ use clap::{Args, Parser, Subcommand};
 
 pub(super) use common::Common;
 pub(super) use inspect::{
-  ExplainOptions, LookupOptions, ReportOptions, StatusOptions,
+  ExplainOptions, LookupOptions, ReportOptions, StatusOptions, UntestedOptions,
 };
 pub(super) use prepare::{CompileOptions, LibrariesOptions, MachinesOptions};
 pub(super) use run::{RecordOptions, RunOptions};
@@ -53,6 +53,8 @@ pub(super) enum Command {
   Tests(LookupOptions),
   /// Show the slowest tests and the most used functions, without a build
   Report(ReportOptions),
+  /// List the functions that no recorded test ran
+  Untested(UntestedOptions),
   /// Choose how many machines a change needs, without a build
   Machines(MachinesOptions),
   /// Compile what the test programs share, but no test program

@@ -5,6 +5,7 @@ mod options;
 mod shard;
 mod targets;
 
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
@@ -211,6 +212,38 @@ impl Workspace {
         let file = relative(&self.root, target.src_path.as_std_path());
         (file, target.name.replace('-', "_"))
       })
+      .collect()
+  }
+
+  /// The names of the crates that hold only tests, benches or examples. A
+  /// library or a program can have the same name, and then it is left out.
+  pub fn test_crates(&self) -> HashSet<String> {
+    let is_test = |target: &Target| {
+      let mut kinds = target.kind.iter();
+      kinds.any(|it| {
+        matches!(
+          it,
+          TargetKind::Test | TargetKind::Bench | TargetKind::Example
+        )
+      })
+    };
+    let members = self.members().into_iter();
+    let targets = members.flat_map(|package| &package.targets);
+    let (tests, others): (Vec<_>, Vec<_>) = targets.partition(|it| is_test(it));
+
+    let name = |target: &Target| target.name.replace('-', "_");
+    let others: HashSet<_> = others.into_iter().map(name).collect();
+    let tests = tests.into_iter().map(name);
+    tests.filter(|name| !others.contains(name)).collect()
+  }
+
+  /// The names of the crates with macros.
+  pub fn macro_crates(&self) -> HashSet<String> {
+    let members = self.members().into_iter();
+    let targets = members.flat_map(|package| &package.targets);
+    targets
+      .filter(|it| it.kind.contains(&TargetKind::ProcMacro))
+      .map(|it| it.name.replace('-', "_"))
       .collect()
   }
 

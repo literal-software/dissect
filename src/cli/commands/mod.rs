@@ -9,6 +9,7 @@ mod report;
 mod run;
 mod split;
 mod status;
+mod untested;
 
 pub(super) use explain::explain;
 pub(super) use lookup::lookup;
@@ -17,3 +18,4 @@ pub(super) use report::report;
 pub(super) use run::{record, run};
 pub(super) use split::{chunk, merge, plan};
 pub(super) use status::status;
+pub(super) use untested::untested;

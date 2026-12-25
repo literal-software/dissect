@@ -15,6 +15,7 @@ folder.
 - [`profile/`](profile/): reads which functions ran
 - [`record/`](record/): what is known about each test
 - [`select/`](select/): decides which tests a change affects
+- [`coverage/`](coverage/): finds the functions that no recorded test ran
 - [`forecast/`](forecast/): estimates before a build how many tests a change
   affects
 - [`plan/`](plan/): splits a run over several machines
