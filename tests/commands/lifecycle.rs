@@ -47,6 +47,23 @@ fn a_record_file_in_the_project_is_no_file_of_the_project() {
 }
 
 #[test]
+fn other_build_options_with_the_same_record_need_a_build() {
+  let project = Project::new();
+  let feature = "[features]\nsurcharge = []\n\n[dependencies]";
+  let sum = "price).sum::<u32>() + u32::from(cfg!(feature = \"surcharge\"))";
+  project.edit("shop/Cargo.toml", "[dependencies]", feature);
+  project.edit(CART, "price).sum()", sum);
+
+  let run = ["run", "--record-file", "record"];
+  project.succeed(&run);
+
+  // The feature changes the total, so the test of the total fails.
+  let text =
+    project.crash(&[&run[..], &["--features", "shop/surcharge"]].concat());
+  assert!(text.contains("cart total"), "{text}");
+}
+
+#[test]
 fn an_explanation_names_the_changed_function() {
   let project = Project::recorded();
   project.edit(CART, "price).sum()", "price).sum::<u32>() + 1");

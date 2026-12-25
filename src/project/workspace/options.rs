@@ -71,6 +71,17 @@ impl BuildOptions {
     self.arguments("--cargo-profile")
   }
 
+  /// The options that decide which packages a build has and how it compiles
+  /// them. The results of a run are valid only for the same options.
+  pub fn scope(&self) -> Vec<String> {
+    let build = Self {
+      locked: false,
+      ..self.clone()
+    };
+
+    build.for_cargo()
+  }
+
   /// The options of the test programs that this build has. The list is empty
   /// when it has all of them.
   pub(super) fn programs(&self) -> Vec<Vec<String>> {
