@@ -93,6 +93,7 @@ runs:
           # shellcheck disable=SC2086 # The options are several words.
           dissect-start/cargo-dissect dissect "$COMMAND" $OPTIONS \
             --shard "$shard" --records dissect-start/records \
+            --other-records dissect-start/other \
             --summary "$GITHUB_STEP_SUMMARY" -- $ARGUMENTS || result=1
           echo "::endgroup::"
 

@@ -72,22 +72,55 @@ runs:
         restore-keys: dissect-packages-${{ runner.os }}-
 
     # One job can plan several sets of options.
-    - shell: bash
+    - id: records
+      shell: bash
       working-directory: ${{ inputs.working-directory }}
-      run: rm -rf dissect-start && mkdir -p dissect-start/records
+      env:
+        START: dissect-records-${{ runner.os }}-${{ inputs.name }}
+        BASE: ${{ github.base_ref || github.ref_name }}
+        DEFAULT: ${{ github.event.repository.default_branch }}
+      run: |
+        rm -rf dissect-start
+        mkdir -p dissect-start/records dissect-start/other
+        {
+          echo "start=$START-"
+          echo "base=$START-$BASE-"
+          echo "default=$START-$DEFAULT-"
+          echo "own=$START-$GITHUB_REF_NAME-"
+        } >> "$GITHUB_OUTPUT"
 
+    # A pull request has its own results and those of the main branch. A test
+    # does not run when it passed on the same code in one of them. The last
+    # key finds the results of an older version, which have no branch.
     - uses: actions/cache/restore@v6
       with:
         path: ${{ inputs.working-directory }}/dissect-start/records
-        key: dissect-records-${{ runner.os }}-${{ inputs.name }}-${{ github.run_id }}
-        restore-keys: dissect-records-${{ runner.os }}-${{ inputs.name }}-
+        key: ${{ steps.records.outputs.base }}${{ github.run_id }}
+        restore-keys: |
+          ${{ steps.records.outputs.base }}
+          ${{ steps.records.outputs.default }}
+          ${{ steps.records.outputs.start }}
 
+    # GitHub restores a cache only to the folder that it comes from.
+    - if: github.event_name == 'pull_request'
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}/dissect-start
+      run: rmdir other && mv records other && mkdir records
+
+    - if: github.event_name == 'pull_request'
+      uses: actions/cache/restore@v6
+      with:
+        path: ${{ inputs.working-directory }}/dissect-start/records
+        key: ${{ steps.records.outputs.own }}${{ github.run_id }}
+        restore-keys: ${{ steps.records.outputs.own }}
+
+    # After a merge, the results of the pull request are the other ones.
     - if: github.event_name == 'push'
       shell: bash
       env:
         GH_TOKEN: ${{ github.token }}
         ARTIFACT: dissect-records-${{ runner.os }}-${{ inputs.name }}
-        FOLDER: ${{ inputs.working-directory }}/dissect-start/records
+        FOLDER: ${{ inputs.working-directory }}/dissect-start/other
         SCRIPT: ${{ github.action_path }}/../plan/find-record.sh
       run: >-
         "$SCRIPT" "$GITHUB_REPOSITORY" "$GITHUB_SHA" "$ARTIFACT" "$FOLDER"
@@ -110,7 +143,8 @@ runs:
         # shellcheck disable=SC2086 # The options are several words.
         "$PROGRAM" dissect machines $OPTIONS $ALL \
           --tests-per-machine "$TESTS" --max-machines "$MACHINES" \
-          --records dissect-start/records --out dissect-start/machines.json |
+          --records dissect-start/records --other-records dissect-start/other \
+          --out dissect-start/machines.json |
           tee -a "$GITHUB_STEP_SUMMARY"
 
         {
@@ -121,7 +155,10 @@ runs:
           echo "folder=${libraries%%-*}"
         } >> "$GITHUB_OUTPUT"
 
-    - if: steps.choose.outputs.machines != '[]'
+    # After a push, the next pull requests need the results also when no
+    # machine starts.
+    - if: >-
+        steps.choose.outputs.machines != '[]' || github.event_name == 'push'
       uses: actions/upload-artifact@v7
       with:
         name: dissect-start-${{ inputs.name }}
