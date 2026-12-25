@@ -1,0 +1,36 @@
+name: Check
+description: >-
+  Says which shards still have to test these files, so that no machine starts
+  for a state that passed before
+
+inputs:
+  shards:
+    description: The number of machines
+    default: "1"
+  ignore:
+    description: >-
+      Files that no build and no test reads, one Git pattern on each line, such
+      as `docs/**`. A change of them starts no machine
+    default: ""
+
+outputs:
+  shards:
+    description: >-
+      The shards that have to run as a JSON list for a matrix, such as
+      `["1/3","3/3"]`. It is `[]` when every shard passed before
+    value: ${{ steps.check.outputs.shards }}
+  key:
+    description: The name of this state, for `actions/passed`
+    value: ${{ steps.check.outputs.key }}
+
+runs:
+  using: composite
+  steps:
+    - id: check
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        SHARDS: ${{ inputs.shards }}
+        IGNORE: ${{ inputs.ignore }}
+        SCRIPT: ${{ github.action_path }}/check.sh
+      run: '"$SCRIPT" "$SHARDS" "$IGNORE" | tee -a "$GITHUB_OUTPUT"'

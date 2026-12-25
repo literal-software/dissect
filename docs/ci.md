@@ -171,6 +171,62 @@ and saves its own results. No job of `run` or `merge` is necessary.
   packages whose tests in `tests/` it has. A test that starts a program of
   another package does not find it.
 
+### Skip what already passed
+
+A second run on the same files starts every machine, only to find that nothing
+changed. A small job in front of the others can prevent it:
+
+```yaml
+jobs:
+  check:
+    name: Check
+    runs-on: ubuntu-latest
+    outputs:
+      shards: ${{ steps.check.outputs.shards }}
+      key: ${{ steps.check.outputs.key }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: check
+        uses: literal-software/dissect/actions/check@v0
+        with:
+          shards: 3
+          ignore: |
+            docs/**
+
+  tests:
+    name: Test
+    needs: check
+    if: needs.check.outputs.shards != '[]'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.check.outputs.shards) }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: literal-software/dissect/actions/plan@v0
+        with:
+          options: --workspace
+          shard: ${{ matrix.shard }}
+      - uses: literal-software/dissect/actions/passed@v0
+        with:
+          key: ${{ needs.check.outputs.key }}
+          shard: ${{ matrix.shard }}
+```
+
+- **Same files:** the check compares all files of the commit, except those of
+  `ignore`. A shard is skipped when it passed on the same files in the last 14
+  days, on any branch. After a failure, only the shards that failed start again.
+- **`ignore`:** name only files that no build and no test reads. A file in
+  `include_str!` is part of a build.
+- **Pull requests only:** each other event starts every shard. The main branch
+  then takes over the records of the pull request and runs none of its tests
+  again.
+- **One machine:** the check saves little without shards, because `plan` itself
+  compiles nothing when nothing changed.
+
+It needs the permission `actions: read`.
+
 ### Several sets of options
 
 A project with several sets of options gives each of them a `name`, and uses
