@@ -51,6 +51,10 @@ rustc puts this identity into each `TypeId`. The wrapper passes an identity
 that stays the same, so code that does not use the dependency keeps its
 digest.
 
+A record file that is damaged, or from a newer version of `cargo-dissect`,
+counts as an empty record. The command prints a warning, and every test runs.
+The next run that records its results replaces the file.
+
 ## Compare
 
 A test is affected when a function in its record has another digest now, or no

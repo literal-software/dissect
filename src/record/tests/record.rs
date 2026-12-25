@@ -94,3 +94,33 @@ fn a_deleted_test_loses_its_entry_and_its_functions() {
 fn a_missing_file_is_an_empty_record() {
   assert!(Record::read(Path::new("/no/such/file")).unwrap().is_empty());
 }
+
+#[test]
+fn a_damaged_file_is_an_empty_record() {
+  let folder = tempfile::tempdir().unwrap();
+  let path = folder.path().join("record");
+
+  for content in [&[255; 20][..], &[]] {
+    std::fs::write(&path, content).unwrap();
+    assert!(Record::read(&path).unwrap().is_empty());
+  }
+}
+
+#[test]
+fn a_truncated_file_is_an_empty_record() {
+  let folder = tempfile::tempdir().unwrap();
+  let path = folder.path().join("record");
+  let mut record = Record::default();
+  updated(&mut record, &["one"], vec![trace("one", &["f"])]);
+  record.write(&path).unwrap();
+
+  let whole = std::fs::read(&path).unwrap();
+  std::fs::write(&path, &whole[..whole.len() / 2]).unwrap();
+  assert!(Record::read(&path).unwrap().is_empty());
+}
+
+#[test]
+fn a_path_that_cannot_be_read_is_an_error() {
+  let folder = tempfile::tempdir().unwrap();
+  assert!(Record::read(folder.path()).is_err());
+}

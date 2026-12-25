@@ -18,4 +18,13 @@ fn a_damaged_file_is_an_error_that_names_the_file() {
 
   let error = read::<Vec<String>>(&path).unwrap_err();
   assert!(error.to_string().contains("value is damaged"));
+  assert!(error.is::<Damaged>());
+}
+
+#[test]
+fn a_path_that_cannot_be_read_is_not_damaged() {
+  let folder = tempfile::tempdir().unwrap();
+  let error = read::<Vec<String>>(folder.path()).unwrap_err();
+  assert!(error.to_string().starts_with("cannot read"), "{error}");
+  assert!(!error.is::<Damaged>());
 }
