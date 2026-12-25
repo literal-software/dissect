@@ -19,7 +19,6 @@ env:
 
 jobs:
   change:
-    name: Look for a change
     runs-on: ubuntu-latest
     timeout-minutes: 2
     outputs:

@@ -2,11 +2,12 @@ name: Release
 
 # A tag such as v0.1.0 makes a release with a program for each platform. The
 # plan action downloads it. The name of each file has the digest of the
-# source.
+# source. A manual run builds and starts the programs, and releases nothing.
 
 on:
   push:
     tags: ["v[0-9]+.[0-9]+.[0-9]+"]
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -17,7 +18,7 @@ env:
 
 jobs:
   create:
-    name: Create
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
@@ -27,8 +28,8 @@ jobs:
       - run: gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes
 
   build:
-    name: Build for ${{ matrix.target }}
     needs: create
+    if: ${{ !failure() && !cancelled() }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 10
     strategy:
@@ -52,7 +53,10 @@ jobs:
         env:
           TARGET: ${{ matrix.target }}
 
+      - run: target/${{ matrix.target }}/release/cargo-dissect dissect --version
+
       - name: Upload the program
+        if: github.event_name == 'push'
         env:
           FOLDER: target/${{ matrix.target }}/release
         run: |
