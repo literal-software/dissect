@@ -233,6 +233,8 @@ jobs:
   expression turns it off for some runs only, for example for a pull request
   with a label:
   `skip-tested: ${{ !contains(github.event.pull_request.labels.*.name, 'no-skip') }}`.
+- **Run again:** the button "Re-run all jobs" of GitHub starts every shard too,
+  because GitHub hides the notes of the run that it repeats.
 - **`name`:** two jobs that test the same files with other options need two
   names. Otherwise the check takes one for the other.
 - **`ignore`:** name only files that no build and no test reads. A file in
