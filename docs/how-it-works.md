@@ -61,6 +61,12 @@ The records belong to tests, not to a commit. A run replaces the records of
 the tests that it ran. The others stay correct, because nothing that they used
 changed.
 
+When every test is up to date, the record also keeps one digest of the whole
+state: the files, the dependencies, the compiler and the build options. The
+next `cargo dissect run` on the same state builds nothing and prints "Nothing
+changed". Other packages, features or another profile are another state, so
+that run builds and compares.
+
 ## Safety
 
 A tool that skips tests must not skip one that would fail. The repository

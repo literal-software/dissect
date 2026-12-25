@@ -170,8 +170,10 @@ impl Project {
     let runner = self.runner();
     let ignored = self.common.include_ignored;
     let contents = self.workspace.contents();
+    let scope = self.common.build.scope();
     Digest::of(format!(
-      "{environment} {dependencies} {files} {runner:?} {ignored} {contents:?}"
+      "{environment} {dependencies} {files} {runner:?} {ignored} \
+       {contents:?} {scope:?}"
     ))
   }
 }
