@@ -131,6 +131,46 @@ the job of `merge` when `plan` did all the work:
     if: ${{ !cancelled() && needs.plan.outputs.finished != 'true' }}
 ```
 
+### Compile on several machines
+
+When the job of `plan` takes too long because of the compiler, divide the test
+programs over several machines. Each machine is a job with a `shard`:
+
+```yaml
+jobs:
+  tests:
+    name: Test
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@v7
+      # Start a database or set the keys here.
+      - uses: literal-software/dissect/actions/plan@v0
+        with:
+          options: --workspace
+          shard: ${{ matrix.shard }}/${{ strategy.job-total }}
+```
+
+Each job compiles its programs, runs those of its tests that the change affects
+and saves its own results. No job of `run` or `merge` is necessary.
+
+- **Machine time:** each job compiles the libraries that its programs use, so
+  all jobs together take longer than one. Use the fewest machines that are fast
+  enough.
+- **Cache:** each job keeps a build folder of its own.
+- **Balance:** the size of the source files decides which machine gets a
+  program, so that the machines have about the same work.
+- **Another number of machines:** programs move to other machines, which have
+  no record of them. Their tests run once more.
+- **`required-features`:** Cargo reports an error when a test program needs a
+  feature that the options do not enable.
+- **Programs of other packages:** a job compiles only the programs of the
+  packages whose tests in `tests/` it has. A test that starts a program of
+  another package does not find it.
+
 ### Several sets of options
 
 A project with several sets of options gives each of them a `name`, and uses
