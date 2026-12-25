@@ -7,10 +7,12 @@
 mod components;
 mod items;
 mod outside;
+mod visits;
 
 use std::collections::{BTreeMap, HashMap};
 
 use md5::{Digest as _, Md5};
+use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
 
 use super::{Digest, Role, SourceLine, Summary, symbol};
@@ -63,10 +65,9 @@ impl Index {
       ..Self::default()
     };
 
-    for node in 0..items.nodes.len() {
-      if items.nodes[node].role == Role::Counted {
-        index.insert(&items, &reach, node);
-      }
+    for (function, reference) in counted_functions(&items, &reach) {
+      let id = index.insert_function(function);
+      index.by_reference.insert(reference, id);
     }
 
     index
@@ -104,22 +105,6 @@ impl Index {
     &self.silent
   }
 
-  fn insert(&mut self, items: &Items, reach: &[Digest], node: usize) {
-    let item = &items.nodes[node];
-    let function = Function {
-      name: symbol::normalize(&item.symbol).into_owned(),
-      readable: symbol::readable(&item.symbol),
-      own: item.digest,
-      digest: reach[node],
-      source: item.source.clone(),
-      silent: items.silent_reached_from(node),
-      ignored: false,
-    };
-
-    let id = self.insert_function(function);
-    self.by_reference.insert(reference_of(&item.symbol), id);
-  }
-
   /// Two crates can define the same name, such as a library and its test
   /// build. They share one entry, which changes when either of them does.
   fn insert_function(&mut self, function: Function) -> FunctionId {
@@ -139,6 +124,35 @@ impl Index {
     self.functions.push(function);
     id
   }
+}
+
+/// The counted functions in the order of their items, each with the hash by
+/// which a profile names it.
+fn counted_functions(items: &Items, reach: &[Digest]) -> Vec<(Function, u64)> {
+  let nodes = 0..items.nodes.len();
+  let is_counted = |node: &usize| items.nodes[*node].role == Role::Counted;
+  let counted: Vec<_> = nodes.filter(is_counted).collect();
+
+  counted
+    .par_iter()
+    .map_init(
+      || items.visits(),
+      |visits, &node| {
+        let item = &items.nodes[node];
+        let function = Function {
+          name: symbol::normalize(&item.symbol).into_owned(),
+          readable: symbol::readable(&item.symbol),
+          own: item.digest,
+          digest: reach[node],
+          source: item.source.clone(),
+          silent: items.silent_reached_from(node, visits),
+          ignored: false,
+        };
+
+        (function, reference_of(&item.symbol))
+      },
+    )
+    .collect()
 }
 
 /// The hash by which the profile runtime names a function.

@@ -19,7 +19,6 @@ const RUNTIME: [&str; 10] = [
 pub(super) struct Outside {
   crates: HashMap<String, usize>,
   native: Option<usize>,
-  known: HashMap<String, Vec<usize>>,
 }
 
 impl Outside {
@@ -44,16 +43,7 @@ impl Outside {
 
   /// The items that can hold the code of a name that no workspace crate
   /// defines.
-  pub fn find(&mut self, name: &str) -> &[usize] {
-    if !self.known.contains_key(name) {
-      let found = self.search(name);
-      self.known.insert(name.to_owned(), found);
-    }
-
-    &self.known[name]
-  }
-
-  fn search(&self, name: &str) -> Vec<usize> {
+  pub fn find(&self, name: &str) -> Vec<usize> {
     if symbol::is_mangled(name) {
       let roots = symbol::roots(name);
       let mut found: Vec<_> = roots
