@@ -16,6 +16,7 @@ fn machines(project: &Project, more: &[&str]) -> (Vec<String>, u64) {
   let text = fs::read_to_string(project.path("machines.json")).unwrap();
   fs::remove_file(project.path("machines.json")).unwrap();
   let result: Value = serde_json::from_str(&text).unwrap();
+  assert!(result["dependencies"].is_string(), "{text}");
   let machines = result["machines"].as_array().unwrap().iter();
   let shards = machines.map(|it| it["shards"].as_str().unwrap().to_owned());
   (shards.collect(), result["tests"].as_u64().unwrap())

@@ -9,7 +9,6 @@ use serde::Serialize;
 use crate::cli::arguments::{DependenciesOptions, MachinesOptions};
 use crate::cli::state::Project;
 use crate::compile::build_dependencies;
-use crate::fingerprint::Digest;
 use crate::forecast::{Forecast, count_tests};
 use crate::plan::{Machine, Size, machines};
 use crate::project::{Shard, Workspace};
@@ -22,7 +21,7 @@ struct Document {
   tests: usize,
   machines: Vec<Machine>,
   /// The name of the build of the packages from outside the workspace.
-  dependencies: Digest,
+  dependencies: String,
 }
 
 /// Compiles the packages from outside the workspace.
@@ -74,7 +73,7 @@ pub(in crate::cli) fn choose_machines(
   let document = Document {
     tests,
     machines: machines(shards, size),
-    dependencies: project.dependencies_state(),
+    dependencies: project.dependencies_state().to_string(),
   };
 
   report(&document);
