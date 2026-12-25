@@ -222,8 +222,8 @@ jobs:
 | `actions/run` | Runs one part of the plan, without a compiler |
 | `actions/merge` | Saves the results for the next run, and fails when a test failed |
 
-[docs/ci.md](docs/ci.md) has the inputs, an example with a database, and the
-commands for other CI systems.
+[docs/ci.md](docs/ci.md) has the inputs, an example with a database, a way to
+compile on several machines, and the commands for other CI systems.
 
 ## Limits
 

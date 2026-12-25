@@ -37,6 +37,7 @@ pub(super) fn compile(
       "--message-format=json-render-diagnostics",
     ])
     .args(options.for_cargo())
+    .args(&workspace.targets)
     .stdout(Stdio::piped());
   instrument(&mut command, workspace)?;
 

@@ -27,6 +27,7 @@ pub(super) fn list(execution: Execution<'_>) -> Result<Tests> {
   command
     .args(["--message-format", "json"])
     .args(execution.options.for_nextest())
+    .args(&execution.workspace.targets)
     .args(ignored(execution))
     .stdout(Stdio::piped())
     .stderr(Stdio::piped());
@@ -51,7 +52,9 @@ pub(super) fn run(
   selected: &BTreeSet<TestId>,
 ) -> Result<Finished> {
   let mut command = nextest("run");
-  command.args(execution.options.for_nextest());
+  command
+    .args(execution.options.for_nextest())
+    .args(&execution.workspace.targets);
   instrument(&mut command, execution.workspace)?;
   finish(command, execution, selected)
 }

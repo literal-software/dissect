@@ -12,6 +12,7 @@ use anyhow::{Context, Result};
 use super::{Execution, Finished, Tests};
 use crate::compile::{Program, instrument};
 use crate::execute::session::{ProgramTask, Session, Task};
+use crate::project::Workspace;
 use crate::record::TestId;
 
 /// One entry for each test program.
@@ -23,6 +24,15 @@ pub(super) fn list(programs: &[Program]) -> Tests {
   Tests {
     active: all.clone(),
     all,
+  }
+}
+
+/// The options that leave out the doc tests.
+fn targets(workspace: &Workspace) -> Vec<String> {
+  if workspace.targets.is_empty() {
+    vec!["--tests".to_owned()]
+  } else {
+    workspace.targets.clone()
   }
 }
 
@@ -48,7 +58,8 @@ pub(super) fn run(
 
   let mut command = Command::new("cargo");
   command
-    .args(["test", "--no-fail-fast", "--tests"])
+    .args(["test", "--no-fail-fast"])
+    .args(targets(execution.workspace))
     .args(execution.options.for_cargo())
     .arg("--")
     .args(execution.arguments);

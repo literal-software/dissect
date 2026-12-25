@@ -1,6 +1,9 @@
 //! The location and the packages of the workspace.
 
+mod effort;
 mod options;
+mod shard;
+mod targets;
 
 use std::path::{Path, PathBuf};
 
@@ -8,8 +11,10 @@ use anyhow::{Context, Result};
 use cargo_metadata::{CargoOpt, Metadata, MetadataCommand, Package, Resolve};
 
 pub(crate) use options::BuildOptions;
+pub(crate) use shard::Shard;
 
 use super::{Settings, host, relative};
+use targets::groups;
 
 /// A Cargo workspace and the folder that holds the data of this tool.
 pub(crate) struct Workspace {
@@ -17,6 +22,9 @@ pub(crate) struct Workspace {
   pub root: PathBuf,
   /// The settings of the project.
   pub settings: Settings,
+  /// The options that make Cargo compile only the test programs of this
+  /// machine. They are empty when one machine compiles all.
+  pub targets: Vec<String>,
   metadata: Metadata,
   folder: PathBuf,
 }
@@ -46,7 +54,14 @@ impl Workspace {
 
     command.other_options(other);
 
-    Self::read(&command, options)
+    let mut workspace = Self::read(&command, options)?;
+
+    if let Some(shard) = options.shard {
+      let groups = shard.pick(groups(&workspace.metadata, options)?)?;
+      workspace.targets = groups.into_iter().flat_map(|it| it.flags).collect();
+    }
+
+    Ok(workspace)
   }
 
   /// Finds the workspace without its dependencies. A machine that only runs
@@ -69,6 +84,7 @@ impl Workspace {
     Ok(Self {
       root: metadata.workspace_root.clone().into(),
       settings,
+      targets: Vec::new(),
       folder: folder.join(options.folder()).into(),
       metadata,
     })

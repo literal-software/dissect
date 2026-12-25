@@ -3,6 +3,7 @@
 use clap::Args;
 use serde::{Deserialize, Serialize};
 
+use super::Shard;
 use crate::fingerprint::{Digest, Hasher};
 
 /// The Cargo options that select packages, features and a profile.
@@ -44,6 +45,10 @@ pub(crate) struct BuildOptions {
   /// Keep the function names that a backtrace shows
   #[arg(long, env = "CARGO_DISSECT_FUNCTION_NAMES")]
   pub function_names: bool,
+
+  /// Compile and run only the test programs of one machine out of several
+  #[arg(long, value_name = "NUMBER/TOTAL")]
+  pub shard: Option<Shard>,
 }
 
 impl BuildOptions {
@@ -61,7 +66,15 @@ impl BuildOptions {
   /// A folder name for these options. Each set of options has its own build
   /// and its own record.
   pub(super) fn folder(&self) -> String {
+    match self.shard {
+      Some(shard) => format!("{}-{}", self.build_name(), shard.folder()),
+      None => self.build_name(),
+    }
+  }
+
+  fn build_name(&self) -> String {
     let build = Self {
+      shard: None,
       locked: false,
       function_names: false,
       ..self.clone()
