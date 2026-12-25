@@ -1,0 +1,165 @@
+name: Plan
+description: >-
+  Chooses how many machines a change needs, and compiles the packages from
+  outside the workspace once for all of them
+
+inputs:
+  name:
+    description: A name for this set of build options, if the project has several
+    default: default
+  options:
+    description: Options for cargo dissect, such as `--workspace --all-features`
+    default: --workspace
+  tests-per-machine:
+    description: The number of affected tests for each machine
+    default: "100"
+  max-machines:
+    description: The highest number of machines
+    default: "8"
+  all:
+    description: Set to `true` to run every test
+    default: "false"
+  working-directory:
+    description: The folder of the Cargo workspace
+    default: .
+
+outputs:
+  machines:
+    description: >-
+      One entry for each machine as a JSON list, for a matrix. It is `[]` when
+      no test is affected
+    value: ${{ steps.choose.outputs.machines }}
+  dependencies:
+    description: The name of the compiled packages, for `actions/test`
+    value: ${{ steps.choose.outputs.dependencies }}
+
+runs:
+  using: composite
+  steps:
+    - id: source
+      shell: bash
+      env:
+        SCRIPT: ${{ github.action_path }}/../plan/digest.sh
+      run: echo "digest=$("$SCRIPT")" >> "$GITHUB_OUTPUT"
+
+    - id: program
+      uses: actions/cache@v6
+      with:
+        path: ${{ runner.temp }}/dissect
+        key: >-
+          dissect-program-${{ runner.os }}-${{ runner.arch }}-${{
+          steps.source.outputs.digest }}
+
+    - if: steps.program.outputs.cache-hit != 'true'
+      shell: bash
+      env:
+        SCRIPT: ${{ github.action_path }}/../plan/install.sh
+        ROOT: ${{ runner.temp }}/dissect
+        CARGO_TARGET_DIR: ${{ runner.temp }}/dissect-build
+      run: '"$SCRIPT" "$ROOT"'
+
+    - id: packages
+      uses: actions/cache/restore@v6
+      with:
+        path: |
+          ~/.cargo/registry/cache
+          ~/.cargo/registry/index
+          ~/.cargo/git/db
+        key: dissect-packages-${{ runner.os }}-${{ hashFiles('**/Cargo.lock') }}
+        restore-keys: dissect-packages-${{ runner.os }}-
+
+    # One job can plan several sets of options.
+    - shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      run: rm -rf dissect-start && mkdir -p dissect-start/records
+
+    - uses: actions/cache/restore@v6
+      with:
+        path: ${{ inputs.working-directory }}/dissect-start/records
+        key: dissect-records-${{ runner.os }}-${{ inputs.name }}-${{ github.run_id }}
+        restore-keys: dissect-records-${{ runner.os }}-${{ inputs.name }}-
+
+    - if: github.event_name == 'push'
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        ARTIFACT: dissect-records-${{ runner.os }}-${{ inputs.name }}
+        FOLDER: ${{ inputs.working-directory }}/dissect-start/records
+        SCRIPT: ${{ github.action_path }}/../plan/find-record.sh
+      run: >-
+        "$SCRIPT" "$GITHUB_REPOSITORY" "$GITHUB_SHA" "$ARTIFACT" "$FOLDER"
+
+    - id: choose
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        OPTIONS: ${{ inputs.options }}
+        TESTS: ${{ inputs.tests-per-machine }}
+        MACHINES: ${{ inputs.max-machines }}
+        ALL: ${{ inputs.all == 'true' && '--all' || '' }}
+        PROGRAM: ${{ runner.temp }}/dissect/bin/cargo-dissect
+      run: |
+        # The folder has no file that a test reads.
+        echo 'Signature: 8a477f597d28d172789f06886806bc55' \
+          > dissect-start/CACHEDIR.TAG
+        cp "$PROGRAM" dissect-start/
+
+        # shellcheck disable=SC2086 # The options are several words.
+        "$PROGRAM" dissect machines $OPTIONS $ALL \
+          --tests-per-machine "$TESTS" --max-machines "$MACHINES" \
+          --records dissect-start/records --out dissect-start/machines.json |
+          tee -a "$GITHUB_STEP_SUMMARY"
+
+        {
+          echo "machines=$(jq -c .machines dissect-start/machines.json)"
+          echo "dependencies=$(jq -r .dependencies dissect-start/machines.json)"
+        } >> "$GITHUB_OUTPUT"
+
+    - if: steps.choose.outputs.machines != '[]'
+      uses: actions/upload-artifact@v7
+      with:
+        name: dissect-start-${{ inputs.name }}
+        path: ${{ inputs.working-directory }}/dissect-start
+        # Only the other jobs of this run read it.
+        retention-days: 1
+        overwrite: true
+
+    - if: steps.choose.outputs.machines != '[]'
+      id: compiled
+      uses: actions/cache/restore@v6
+      with:
+        path: ${{ inputs.working-directory }}/target/dissect
+        key: >-
+          dissect-dependencies-${{ runner.os }}-${{ runner.arch }}-${{
+          inputs.name }}-${{ steps.choose.outputs.dependencies }}
+        lookup-only: true
+
+    - if: >-
+        steps.choose.outputs.machines != '[]'
+        && steps.compiled.outputs.cache-hit != 'true'
+      id: build
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        OPTIONS: ${{ inputs.options }}
+        PROGRAM: ${{ runner.temp }}/dissect/bin/cargo-dissect
+      run: |
+        # `--include-ignored` says how the tests run, not how they compile.
+        # shellcheck disable=SC2086 # The options are several words.
+        "$PROGRAM" dissect dependencies ${OPTIONS//--include-ignored/}
+        echo "built=true" >> "$GITHUB_OUTPUT"
+
+    - if: steps.build.outputs.built == 'true'
+      uses: actions/cache/save@v6
+      with:
+        path: ${{ inputs.working-directory }}/target/dissect
+        key: ${{ steps.compiled.outputs.cache-primary-key }}
+
+    - if: steps.packages.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v6
+      with:
+        path: |
+          ~/.cargo/registry/cache
+          ~/.cargo/registry/index
+          ~/.cargo/git/db
+        key: ${{ steps.packages.outputs.cache-primary-key }}

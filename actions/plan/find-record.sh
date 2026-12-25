@@ -60,5 +60,5 @@ gh run download "$run" --repo "$repository" --name "$artifact-$head" \
   --dir "$new" ||
   skip "The record cannot be downloaded"
 
-mv -f "$new/dissect-record" "$folder/dissect-record"
+mv -f "$new"/* "$folder/"
 echo "The record comes from the pull request with the commit $head"

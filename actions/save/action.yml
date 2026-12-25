@@ -1,0 +1,61 @@
+name: Save
+description: >-
+  Saves the results of all machines for the next run, and deletes the files
+  that they replace
+
+inputs:
+  name:
+    description: The name that the plan has
+    default: default
+
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: rm -rf dissect-start dissect-new
+
+    - uses: actions/download-artifact@v8
+      with:
+        name: dissect-start-${{ inputs.name }}
+        path: dissect-start
+
+    - uses: actions/download-artifact@v8
+      with:
+        pattern: dissect-new-${{ inputs.name }}-*
+        path: dissect-new
+        merge-multiple: true
+
+    # A shard that did not run keeps its record.
+    - shell: bash
+      run: |
+        if [ -d dissect-new ]; then
+          cp dissect-new/* dissect-start/records/
+        fi
+
+    - uses: actions/cache/save@v6
+      with:
+        path: dissect-start/records
+        key: >-
+          dissect-records-${{ runner.os }}-${{ inputs.name }}-${{ github.run_id }}-${{
+          github.run_attempt }}
+
+    # A merge of the pull request cannot read this cache. It finds the
+    # artifact by the head commit.
+    - if: github.event_name == 'pull_request'
+      uses: actions/upload-artifact@v7
+      with:
+        name: >-
+          dissect-records-${{ runner.os }}-${{ inputs.name }}-${{
+          github.event.pull_request.head.sha }}
+        path: dissect-start/records
+        retention-days: 14
+        overwrite: true
+
+    - shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        RECORDS: dissect-records-${{ runner.os }}-${{ inputs.name }}-
+        DEPENDENCIES: dissect-dependencies-${{ runner.os }}-${{ runner.arch }}-${{ inputs.name }}-
+        BRANCH: ${{ github.head_ref || github.ref_name }}
+        SCRIPT: ${{ github.action_path }}/delete-replaced.sh
+      run: '"$SCRIPT"'
