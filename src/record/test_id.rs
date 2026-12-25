@@ -48,9 +48,10 @@ impl TestId {
     }
   }
 
-  /// Whether this is all tests of a program.
+  /// Whether this is all tests of a program. The name of a single test
+  /// cannot start with `*`.
   pub fn is_whole(&self) -> bool {
-    self.name == WHOLE_PROGRAM
+    self.name.starts_with(WHOLE_PROGRAM)
   }
 }
 

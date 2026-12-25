@@ -144,8 +144,8 @@ Slowest tests
 #[test]
 fn the_entries_of_whole_programs_are_named_so() {
   let mut record = Record::default();
-  add(&mut record, TestId::whole("shop"), 1_200, &[TOTAL]);
-  add(&mut record, TestId::whole("shop::api"), 30, &[TOTAL]);
+  add(&mut record, TestId::new("shop", "*"), 1_200, &[TOTAL]);
+  add(&mut record, TestId::new("shop::api", "*"), 30, &[TOTAL]);
 
   let expected = "\
 Slowest test programs
