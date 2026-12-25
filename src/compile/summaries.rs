@@ -12,6 +12,10 @@ use crate::storage;
 /// The extension of a summary file.
 const EXTENSION: &str = "summary";
 
+/// Raise it when the layout of a summary changes. A build with other summaries
+/// does not count then, because this program cannot read them.
+pub(crate) const FORMAT: u32 = 2;
+
 /// Writes the summary of one crate.
 pub(super) fn write(
   folder: &Path,

@@ -96,3 +96,12 @@ fn a_failed_test_counts() {
     .insert(TestId::new("shop", "total"), Entry::failed(20));
   assert_eq!(example.tests(&files("one", "one"), "packages"), 1);
 }
+
+#[test]
+fn the_time_contains_the_recorded_compile() {
+  let mut example = Example::new();
+  assert_eq!(Forecast::everything(&example.record).millis, 30_040);
+
+  example.record.compile_millis = 1_000;
+  assert_eq!(Forecast::everything(&example.record).millis, 1_040);
+}

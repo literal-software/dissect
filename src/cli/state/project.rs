@@ -7,6 +7,7 @@ use anyhow::Result;
 
 use super::Analysis;
 use crate::cli::arguments::Common;
+use crate::compile::summaries::FORMAT;
 use crate::compile::{Build, build, build_libraries};
 use crate::execute::Execution;
 use crate::fingerprint::Digest;
@@ -99,7 +100,7 @@ impl Project {
   pub fn libraries_name(&self) -> String {
     let environment = self.environment.digest();
     let dependencies = self.dependencies.digest();
-    let outside = Digest::of(format!("{environment} {dependencies}"));
+    let outside = Digest::of(format!("{environment} {dependencies} {FORMAT}"));
     let folder = self.workspace.data_folder_name();
 
     let settings = &self.workspace.settings;

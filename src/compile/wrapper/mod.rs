@@ -10,6 +10,7 @@ use std::ffi::OsString;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
+use std::time::Instant;
 
 use anyhow::{Context, Result};
 
@@ -70,7 +71,9 @@ pub(crate) fn run(arguments: &[OsString], folder: &Path) -> Result<ExitCode> {
     command.args(arguments);
   }
 
+  let start = Instant::now();
   let status = command.status()?;
+  let millis = start.elapsed().as_millis();
 
   if !status.success() {
     if let Some(file) = failure {
@@ -85,6 +88,7 @@ pub(crate) fn run(arguments: &[OsString], folder: &Path) -> Result<ExitCode> {
     unit: invocation.unit(&package.to_string_lossy()),
     definitions: ir.definitions()?,
     sources: sources_of(&invocation)?,
+    millis: u64::try_from(millis)?,
   };
   summaries::write(folder, &invocation.unique_name(), &summary)?;
 

@@ -6,7 +6,7 @@
 //! which crates are compiled again, so an unchanged crate keeps its summary.
 
 mod build;
-mod summaries;
+pub(crate) mod summaries;
 mod unit;
 pub(crate) mod wrapper;
 

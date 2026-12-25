@@ -15,6 +15,7 @@ fn index() -> Index {
     definitions,
     unit: String::new(),
     sources: Vec::new(),
+    millis: 0,
   };
   Index::new(vec![summary], &Dependencies::default())
 }
@@ -35,6 +36,7 @@ fn updated(record: &mut Record, known: &[&str], traces: Vec<Trace>) {
   let snapshot = Snapshot {
     environment: &Environment::default(),
     index: &index,
+    compile_millis: 9,
     files: &files,
     dependencies: Digest::of(""),
     compiled: &sources,
@@ -68,6 +70,7 @@ fn a_record_survives_a_round_trip() {
   let mut names = functions(&read, "one");
   names.sort();
   assert_eq!(names, ["f", "h"]);
+  assert_eq!(read.compile_millis, 9);
   assert_eq!(functions(&read, "two"), ["g"]);
 }
 

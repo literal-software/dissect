@@ -25,8 +25,6 @@ pub(crate) use trace::Trace;
 
 use crate::fingerprint::{Digest, Index};
 use crate::project::{Environment, Files};
-use crate::storage;
-use stored::Stored;
 
 /// The record of all tests of one build.
 #[derive(Debug, Default)]
@@ -45,6 +43,9 @@ pub(crate) struct Record {
   pub dependencies: Option<Digest>,
   /// The digest of the project when every test had passed.
   pub settled: Option<Digest>,
+  /// How long the compiler worked on the test programs, in milliseconds. It is
+  /// 0 when this is unknown.
+  pub compile_millis: u64,
   tests: BTreeMap<TestId, Entry>,
 }
 
@@ -56,11 +57,11 @@ impl Record {
   ///
   /// Returns an error when the file is damaged.
   pub fn read(path: &Path) -> Result<Self> {
-    if !path.exists() || !Stored::is_readable(path)? {
-      return Ok(Self::default());
+    if path.exists() {
+      stored::read(path)
+    } else {
+      Ok(Self::default())
     }
-
-    storage::read::<Stored>(path)?.unpack()
   }
 
   /// Writes the record.
@@ -69,7 +70,7 @@ impl Record {
   ///
   /// Returns an error when the file cannot be written.
   pub fn write(&self, path: &Path) -> Result<()> {
-    storage::write(path, &Stored::pack(self))
+    stored::write(path, self)
   }
 
   /// The entry of a test.
@@ -126,6 +127,7 @@ impl Record {
     self.sources.clone_from(snapshot.sources);
     self.compiled = snapshot.files.only(|it| snapshot.compiled.contains(it));
     self.dependencies = Some(snapshot.dependencies);
+    self.compile_millis = snapshot.compile_millis;
     self.settled = None;
   }
 

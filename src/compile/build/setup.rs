@@ -6,6 +6,7 @@ use std::process::Command;
 
 use anyhow::{Context, Result, ensure};
 
+use crate::compile::summaries::FORMAT;
 use crate::compile::wrapper::{FUNCTION_NAMES, SUMMARY_FOLDER};
 use crate::project::{Dependencies, Environment, Workspace};
 
@@ -51,7 +52,7 @@ pub(super) fn prepare(
   // Cargo also puts the path of the compiler wrapper into the names.
   let program = env::current_exe().context("cannot find this program")?;
   let wanted = format!(
-    "{} {} {} {}",
+    "{} {} {} {} {FORMAT}",
     environment.digest(),
     dependencies.digest(),
     program.display(),

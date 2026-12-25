@@ -28,6 +28,7 @@ fn index_with(
     unit: String::new(),
     definitions,
     sources: Vec::new(),
+    millis: 0,
   };
   Index::new(vec![summary], dependencies)
 }

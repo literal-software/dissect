@@ -32,6 +32,7 @@ impl Project {
       definitions,
       unit: String::new(),
       sources: Vec::new(),
+      millis: 0,
     };
 
     Self {
@@ -48,6 +49,7 @@ impl Project {
     Snapshot {
       environment: &self.environment,
       index: &self.index,
+      compile_millis: 0,
       files: &self.files,
       dependencies: Digest::of(""),
       compiled: &self.sources,

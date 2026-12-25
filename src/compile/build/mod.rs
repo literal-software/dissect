@@ -19,7 +19,7 @@ pub(crate) use prune::prune;
 pub(crate) use reuse::{restore_library_times, restore_times};
 pub(crate) use setup::instrument;
 
-use super::summaries;
+use super::{summaries, unit};
 use crate::fingerprint::Index;
 use crate::project::{
   BuildOptions, Dependencies, Environment, Workspace, add_declared,
@@ -35,6 +35,8 @@ pub(crate) struct Build {
   pub programs: Vec<Program>,
   /// The compiled functions.
   pub index: Index,
+  /// How long the compiler worked on the test programs, in milliseconds.
+  pub millis: u64,
   /// The files that the compiler read for this build.
   pub compiled: HashSet<String>,
   /// The source files of the workspace crates, with the modules and the
@@ -65,6 +67,10 @@ pub(crate) fn build(
   // The folder also has the programs of other shards.
   summaries.retain(|it| output.units.contains(&it.unit));
 
+  // The libraries do not count, because the shards share them.
+  let programs = summaries.iter().filter(|it| unit::is_test(&it.unit));
+  let millis = programs.map(|it| it.millis).sum();
+
   // The index needs only the definitions.
   let compiled: HashSet<_> = summaries
     .iter_mut()
@@ -85,6 +91,7 @@ pub(crate) fn build(
   Ok(Build {
     programs: output.programs,
     index,
+    millis,
     compiled,
     sources,
     crates: output.crates,
