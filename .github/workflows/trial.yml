@@ -10,10 +10,10 @@ jobs:
     name: Check on
     uses: ./.github/workflows/test.yml
     with:
-      options: --lib --locked
+      options: --locked
   off:
     name: Check off
     uses: ./.github/workflows/test.yml
     with:
-      options: --lib --locked
+      options: --locked
       skip-tested: false
