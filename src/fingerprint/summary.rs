@@ -13,6 +13,8 @@ pub(crate) struct Summary {
   pub definitions: Vec<Definition>,
   /// The source files, as rustc names them in its dependency file.
   pub sources: Vec<String>,
+  /// How long the compiler worked on it, in milliseconds.
+  pub millis: u64,
 }
 
 /// One compiled function or static.

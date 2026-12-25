@@ -32,18 +32,30 @@ pub(crate) struct Present<'a> {
 }
 
 /// What a run probably has to do.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Forecast {
   /// The number of affected tests.
   pub tests: usize,
-  /// Their recorded time, added up, in milliseconds.
+  /// The time to compile the test programs and to run these tests, added up
+  /// from the record, in milliseconds.
   pub millis: u64,
 }
 
+/// The time to compile the test programs of one shard, when no record has it.
+const COMPILE_MILLIS: u64 = 30_000;
+
 impl Forecast {
+  /// The estimate for a shard without a record.
+  pub fn unknown(tests: usize) -> Self {
+    Self {
+      tests,
+      millis: COMPILE_MILLIS,
+    }
+  }
+
   /// Every test of a record.
   pub fn everything(record: &Record) -> Self {
-    Self::of(record.entries().map(|(_, entry)| entry))
+    Self::of(record, record.entries().map(|(_, entry)| entry))
   }
 
   /// The tests that the difference between a record and the present state
@@ -60,14 +72,24 @@ impl Forecast {
     let affected = Affected::new(record, present);
     let entries = record.entries();
     Self::of(
+      record,
       entries
         .filter(|(test, entry)| affected.contains(test, entry))
         .map(|(_, entry)| entry),
     )
   }
 
-  fn of<'a>(entries: impl Iterator<Item = &'a Entry>) -> Self {
-    entries.fold(Self::default(), |sum, entry| Self {
+  fn of<'a>(record: &Record, entries: impl Iterator<Item = &'a Entry>) -> Self {
+    let compile = match record.compile_millis {
+      0 => COMPILE_MILLIS,
+      millis => millis,
+    };
+    let start = Self {
+      tests: 0,
+      millis: compile,
+    };
+
+    entries.fold(start, |sum, entry| Self {
       tests: sum.tests + 1,
       millis: sum.millis + u64::from(entry.millis),
     })

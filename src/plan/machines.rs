@@ -10,10 +10,6 @@ use serde::Serialize;
 use crate::forecast::Forecast;
 use crate::project::Shard;
 
-/// How long a machine probably compiles the programs of one shard, in
-/// milliseconds. The tests of a shard often take less time.
-const COMPILE_MILLIS: u64 = 30_000;
-
 /// The shards of one machine.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 pub(crate) struct Machine {
@@ -52,7 +48,7 @@ pub(crate) fn machines(
 
   for (shard, forecast) in shards {
     if let Some((millis, taken)) = machines.iter_mut().min_by_key(|it| it.0) {
-      *millis += forecast.millis + COMPILE_MILLIS;
+      *millis += forecast.millis;
       taken.push(shard.to_string());
     }
   }

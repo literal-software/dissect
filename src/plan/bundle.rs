@@ -22,6 +22,8 @@ pub(crate) struct Bundle {
   pub environment: Environment,
   /// The compiled functions.
   pub index: Index,
+  /// How long the compiler worked on the test programs, in milliseconds.
+  pub compile_millis: u64,
   /// The files of the project.
   pub files: Files,
   /// The packages from outside the workspace.
@@ -71,6 +73,7 @@ impl Bundle {
     Snapshot {
       environment: &self.environment,
       index: &self.index,
+      compile_millis: self.compile_millis,
       files: &self.files,
       dependencies: self.dependencies,
       compiled: &self.compiled,

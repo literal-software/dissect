@@ -78,7 +78,7 @@ pub(in crate::cli) fn choose_machines(
     let sources = project.known_sources();
     let files = sources.iter().map(String::as_str);
     let tests = count_tests(&project.workspace.root, files).div_ceil(total);
-    let share = Forecast { tests, millis: 0 };
+    let share = Forecast::unknown(tests);
     shards.extend(unknown.into_iter().map(|shard| (shard, share)));
   }
 

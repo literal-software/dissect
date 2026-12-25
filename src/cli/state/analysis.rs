@@ -29,6 +29,7 @@ impl Analysis {
     Snapshot {
       environment: &self.project.environment,
       index: &self.build.index,
+      compile_millis: self.build.millis,
       files: &self.relevant,
       dependencies: self.project.dependencies.digest(),
       compiled: &self.build.compiled,
@@ -61,6 +62,7 @@ impl Analysis {
       options: self.project.common.build,
       environment: self.project.environment,
       index: self.build.index,
+      compile_millis: self.build.millis,
       files: self.relevant,
       sources: self.build.sources,
       named: self.named,

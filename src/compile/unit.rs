@@ -8,6 +8,11 @@ pub(super) fn test(identity: &str) -> String {
   format!("test {}", identity.trim_start_matches('-'))
 }
 
+/// Whether the name is that of a test program.
+pub(super) fn is_test(unit: &str) -> bool {
+  unit.starts_with("test ")
+}
+
 /// The name of a library or a normal program. The path of a program has no
 /// identity.
 pub(super) fn crate_of(package: &str, name: &str, is_program: bool) -> String {

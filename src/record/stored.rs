@@ -13,11 +13,49 @@ use crate::project::{Environment, Files};
 use crate::storage;
 
 /// Raise it when the layout of this type changes.
-const FORMAT: u32 = 2;
+const FORMAT: u32 = 3;
+
+/// The layout without the last value, the time of the compiler.
+const WITHOUT_TIME: u32 = 2;
+
+/// Reads a record. A file of another version gives an empty one.
+pub(super) fn read(path: &Path) -> Result<Record> {
+  // The format is the first value in each version.
+  match storage::read::<u32>(path)? {
+    FORMAT => storage::read::<Stored>(path)?.unpack(),
+    WITHOUT_TIME => storage::read::<Content>(path)?.unpack(),
+    _ => Ok(Record::default()),
+  }
+}
+
+/// Writes a record.
+pub(super) fn write(path: &Path, record: &Record) -> Result<()> {
+  let stored = Stored {
+    content: Content::pack(record),
+    compile_millis: record.compile_millis,
+  };
+  storage::write(path, &stored)
+}
+
+/// The layout of a file.
+#[derive(Serialize, Deserialize)]
+struct Stored {
+  content: Content,
+  compile_millis: u64,
+}
+
+impl Stored {
+  fn unpack(self) -> Result<Record> {
+    Ok(Record {
+      compile_millis: self.compile_millis,
+      ..self.content.unpack()?
+    })
+  }
+}
 
 /// A record without repeated content.
 #[derive(Serialize, Deserialize)]
-pub(super) struct Stored {
+struct Content {
   format: u32,
   environment: Environment,
   versions: Vec<Version>,
@@ -47,15 +85,9 @@ struct StoredPassed {
   startup: Digest,
 }
 
-impl Stored {
-  /// Whether this version of the program can read the file. The format is the
-  /// first value in it.
-  pub fn is_readable(path: &Path) -> Result<bool> {
-    Ok(storage::read::<u32>(path)? == FORMAT)
-  }
-
+impl Content {
   /// Drops the versions that no entry uses and numbers the rest again.
-  pub fn pack(record: &Record) -> Self {
+  fn pack(record: &Record) -> Self {
     let mut versions = Interner::default();
     let mut file_sets = Vec::new();
 
@@ -98,7 +130,7 @@ impl Stored {
   }
 
   /// Turns the stored form into a record.
-  pub fn unpack(self) -> Result<Record> {
+  fn unpack(self) -> Result<Record> {
     let versions = Interner::from(self.versions);
     let file_sets: Vec<_> = self.file_sets.into_iter().map(Rc::new).collect();
     let mut tests = BTreeMap::new();
@@ -126,6 +158,7 @@ impl Stored {
       settled: self.settled,
       compiled: self.compiled,
       dependencies: self.dependencies,
+      compile_millis: 0,
       tests,
     })
   }
@@ -177,3 +210,7 @@ fn position(sets: &mut Vec<Rc<Files>>, files: &Rc<Files>) -> u32 {
 
   u32::try_from(position).expect("a record has few sets of files")
 }
+
+#[cfg(test)]
+#[path = "tests/stored.rs"]
+mod tests;

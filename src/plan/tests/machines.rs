@@ -65,6 +65,17 @@ fn a_machine_has_at_least_one_shard() {
 }
 
 #[test]
+fn a_shard_that_compiles_for_long_shares_no_machine() {
+  let forecast = |millis| Forecast { tests: 50, millis };
+  let times = [90_000, 10_000, 20_000, 60_000];
+  let shards = Shard::all(4).zip(times.map(forecast)).collect();
+
+  let machines = machines(shards, SIZE);
+  let shards: Vec<_> = machines.iter().map(|it| it.shards.as_str()).collect();
+  assert_eq!(shards, ["1/4", "4/4 3/4 2/4"]);
+}
+
+#[test]
 fn a_long_shard_has_a_machine_of_its_own() {
   let tests = [10, 10, 9000, 10];
   let size = Size {

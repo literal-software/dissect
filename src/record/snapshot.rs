@@ -12,6 +12,8 @@ pub(crate) struct Snapshot<'a> {
   pub environment: &'a Environment,
   /// The compiled functions.
   pub index: &'a Index,
+  /// How long the compiler worked on the test programs, in milliseconds.
+  pub compile_millis: u64,
   /// The files of the project.
   pub files: &'a Files,
   /// The packages from outside the workspace.
