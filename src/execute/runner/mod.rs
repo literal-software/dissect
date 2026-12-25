@@ -1,6 +1,7 @@
 //! The tests of a build, for either runner.
 
 mod cargo_test;
+mod libtest;
 mod nextest;
 
 use std::collections::BTreeSet;
@@ -56,6 +57,16 @@ impl Execution<'_> {
     match self.runner {
       Runner::Nextest => nextest::list(self),
       Runner::CargoTest => Ok(cargo_test::list(programs)),
+    }
+  }
+
+  /// Whether a test program can pass although some of its tests did not run.
+  /// Its result then says nothing about the whole program. nextest gives each
+  /// test its own result, so a filter hides nothing there.
+  pub fn can_hide_tests(self) -> bool {
+    match self.runner {
+      Runner::Nextest => false,
+      Runner::CargoTest => libtest::can_leave_out_tests(self.arguments),
     }
   }
 

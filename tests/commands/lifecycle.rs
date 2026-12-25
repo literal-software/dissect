@@ -5,6 +5,7 @@ use std::fs;
 use crate::support::{Project, names};
 
 const CART: &str = "shop/src/cart.rs";
+const CARGO_TEST: [&str; 2] = ["--runner", "cargo-test"];
 
 #[test]
 fn a_broken_test_stays_selected_until_it_passes() {
@@ -123,6 +124,46 @@ fn cargo_test_runs_the_programs_with_affected_tests() {
   let text = project.succeed(&run);
   assert!(text.contains("no change affects shop::receipt"), "{text}");
   assert!(text.contains("test largest_number ... ok"), "{text}");
+}
+
+#[test]
+fn a_cargo_test_run_that_lists_the_tests_records_nothing() {
+  let project = Project::new();
+  let all = project.selected_by(&CARGO_TEST);
+  assert!(!all.is_empty());
+
+  for command in ["run", "record"] {
+    let list = [&[command], &CARGO_TEST[..], &["--", "--list"]].concat();
+    let output = project.dissect(&list);
+    let errors = String::from_utf8(output.stderr).unwrap();
+
+    assert!(output.status.success(), "{errors}");
+    assert_eq!(project.selected_by(&CARGO_TEST), all);
+    assert!(errors.contains("The record stays the same."), "{errors}");
+  }
+}
+
+#[test]
+fn a_filtered_cargo_test_run_keeps_a_broken_program_selected() {
+  let project = Project::new();
+  let run = [&["run"], &CARGO_TEST[..]].concat();
+  project.succeed(&run);
+
+  project.edit(CART, "price).sum()", "price).sum::<u32>() + 1");
+  let affected = project.selected_by(&CARGO_TEST);
+  assert!(!affected.is_empty());
+
+  project.succeed(&[&run[..], &["--", "no_such_test"]].concat());
+  assert_eq!(project.selected_by(&CARGO_TEST), affected);
+  assert!(!project.dissect(&run).status.success());
+}
+
+#[test]
+fn a_cargo_test_run_with_one_thread_is_recorded() {
+  let project = Project::new();
+  let run = [&["run"], &CARGO_TEST[..], &["--", "--test-threads", "1"]];
+  project.succeed(&run.concat());
+  assert!(project.selected_by(&CARGO_TEST).is_empty());
 }
 
 #[test]
