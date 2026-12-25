@@ -26,8 +26,8 @@ inputs:
 outputs:
   machines:
     description: >-
-      One entry for each machine as a JSON list, for a matrix. It is `[]` when
-      no test is affected
+      The numbers of the machines as a JSON list, for a matrix. It is `[]` when
+      nothing changed
     value: ${{ steps.choose.outputs.machines }}
   dependencies:
     description: The name of the compiled packages, for `actions/test`
@@ -111,7 +111,7 @@ runs:
           tee -a "$GITHUB_STEP_SUMMARY"
 
         {
-          echo "machines=$(jq -c .machines dissect-start/machines.json)"
+          echo "machines=$(jq -c '[.machines[].number]' dissect-start/machines.json)"
           echo "dependencies=$(jq -r .dependencies dissect-start/machines.json)"
         } >> "$GITHUB_OUTPUT"
 

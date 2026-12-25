@@ -4,8 +4,8 @@ description: >-
   affects
 
 inputs:
-  shards:
-    description: The shards of this machine, from the matrix
+  machine:
+    description: The number of this machine, from the matrix
     required: true
   dependencies:
     description: The output `dependencies` of `actions/machines`
@@ -58,7 +58,7 @@ runs:
     - shell: bash
       working-directory: ${{ inputs.working-directory }}
       env:
-        SHARDS: ${{ inputs.shards }}
+        MACHINE: ${{ inputs.machine }}
         OPTIONS: ${{ inputs.options }}
         COMMAND: ${{ inputs.all == 'true' && 'record' || 'run' }}
         ARGUMENTS: ${{ inputs.arguments }}
@@ -66,10 +66,13 @@ runs:
         # An artifact does not keep the permission to run a file.
         chmod +x dissect-start/cargo-dissect
         mkdir -p dissect-start/new
+        shards=$(jq -r --argjson machine "$MACHINE" \
+          '.machines[] | select(.number == $machine).shards' \
+          dissect-start/machines.json)
         result=0
 
         # A failed test must not stop the other shards.
-        for shard in $SHARDS; do
+        for shard in $shards; do
           echo "::group::Shard $shard"
           # shellcheck disable=SC2086 # The options are several words.
           dissect-start/cargo-dissect dissect "$COMMAND" $OPTIONS \
@@ -83,13 +86,12 @@ runs:
           fi
         done
 
-        echo "first=${SHARDS%%/*}" >> "$GITHUB_ENV"
         exit "$result"
 
     - if: ${{ !cancelled() }}
       uses: actions/upload-artifact@v7
       with:
-        name: dissect-new-${{ inputs.name }}-${{ env.first }}
+        name: dissect-new-${{ inputs.name }}-${{ inputs.machine }}
         path: ${{ inputs.working-directory }}/dissect-start/new
         retention-days: 1
         overwrite: true

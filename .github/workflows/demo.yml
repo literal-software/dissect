@@ -68,7 +68,7 @@ jobs:
         with:
           working-directory: demo
           options: --workspace --locked
-          shards: ${{ matrix.machine.shards }}
+          machine: ${{ matrix.machine }}
           dependencies: ${{ needs.plan.outputs.dependencies }}
           all: ${{ inputs.all || false }}
 
