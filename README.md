@@ -155,6 +155,8 @@ process, so each test has its own record.
 selects whole programs. An argument after `--` can leave out tests, for example
 a test name, `--skip` or `--list`. The record then stays the same. Options such
 as `--nocapture` and `--test-threads` leave out no test, so the run is recorded.
+A run with `--include-ignored` has results of its own, because a run without the
+ignored tests says nothing about them.
 
 Both leave out doc tests. Run them with `cargo test --doc`.
 

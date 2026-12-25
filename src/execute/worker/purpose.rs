@@ -31,7 +31,7 @@ pub(super) fn purpose(
     }
     Task::WholePrograms(programs) => match programs.get(program) {
       Some(known) if known.selected => {
-        Purpose::Record(TestId::whole(&known.id))
+        Purpose::Record(TestId::whole(&known.id, known.with_ignored))
       }
       Some(known) => Purpose::Skip(known.id.clone()),
       None => Purpose::Forward,

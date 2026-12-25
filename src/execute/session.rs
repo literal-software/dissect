@@ -40,6 +40,8 @@ pub(super) struct ProgramTask {
   pub id: String,
   /// Whether it runs.
   pub selected: bool,
+  /// Whether its ignored tests run too.
+  pub with_ignored: bool,
 }
 
 /// A run of the tests.
