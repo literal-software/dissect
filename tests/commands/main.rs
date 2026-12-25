@@ -6,6 +6,7 @@ mod demo;
 mod lifecycle;
 mod lookup;
 mod machines;
+mod report;
 mod selection;
 mod shard;
 mod split;

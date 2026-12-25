@@ -5,7 +5,7 @@ use std::fmt::Write;
 
 use serde::Serialize;
 
-use super::count;
+use super::{NO_RECORD, count};
 use crate::record::{Record, TestId};
 
 /// The functions and the files that match a name, with their tests.
@@ -63,8 +63,7 @@ impl<'a> Lookup<'a> {
   /// The answer for a terminal.
   pub fn text(&self) -> String {
     if self.total == 0 {
-      return "No record exists yet. `cargo dissect run` makes one\n"
-        .to_owned();
+      return NO_RECORD.to_owned();
     }
 
     let mut text = String::new();

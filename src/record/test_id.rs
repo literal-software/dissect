@@ -47,6 +47,11 @@ impl TestId {
       Self::new(program, WHOLE_PROGRAM)
     }
   }
+
+  /// Whether this is all tests of a program.
+  pub fn is_whole(&self) -> bool {
+    self.name == WHOLE_PROGRAM
+  }
 }
 
 impl fmt::Display for TestId {

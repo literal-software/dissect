@@ -96,6 +96,15 @@ impl Record {
     entries.filter_map(|(test, it)| Some((test, it.passed.as_ref()?)))
   }
 
+  /// The readable paths of the functions that a test ran. Several functions,
+  /// such as the methods of two similar `impl` blocks, can share a path.
+  pub fn functions_of(&self, passed: &Passed) -> BTreeSet<&str> {
+    let functions = passed.functions.iter();
+    functions
+      .map(|id| self.versions.get(*id).readable.as_str())
+      .collect()
+  }
+
   /// The tests that ran each function whose readable path contains the text.
   pub fn tests_by_function(
     &self,
