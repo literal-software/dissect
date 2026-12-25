@@ -1,6 +1,7 @@
 //! One function for each command.
 
 mod explain;
+mod lookup;
 mod overview;
 mod prepare;
 mod run;
@@ -8,6 +9,7 @@ mod split;
 mod status;
 
 pub(super) use explain::explain;
+pub(super) use lookup::lookup;
 pub(super) use prepare::{choose_machines, compile, libraries};
 pub(super) use run::{record, run};
 pub(super) use split::{chunk, merge, plan};

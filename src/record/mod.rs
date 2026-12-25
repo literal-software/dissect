@@ -83,6 +83,34 @@ impl Record {
     self.tests.iter()
   }
 
+  /// Every test that passed in its last run, with what it used.
+  pub fn passed(&self) -> impl Iterator<Item = (&TestId, &Passed)> {
+    let entries = self.tests.iter();
+    entries.filter_map(|(test, it)| Some((test, it.passed.as_ref()?)))
+  }
+
+  /// The tests that ran each function whose readable path contains the text.
+  pub fn tests_by_function(
+    &self,
+    text: &str,
+  ) -> BTreeMap<&str, BTreeSet<&TestId>> {
+    let versions = self.versions.all().iter();
+    let matches: Vec<_> =
+      versions.map(|it| it.readable.contains(text)).collect();
+    let mut found: BTreeMap<_, BTreeSet<_>> = BTreeMap::new();
+
+    for (test, passed) in self.passed() {
+      for id in &passed.functions {
+        if matches[*id as usize] {
+          let name = self.versions.get(*id).readable.as_str();
+          found.entry(name).or_default().insert(test);
+        }
+      }
+    }
+
+    found
+  }
+
   /// Sets the entry of a test.
   #[cfg(test)]
   pub fn insert(&mut self, test: TestId, entry: Entry) {

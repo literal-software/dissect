@@ -10,7 +10,7 @@ mod split;
 use clap::{Args, Parser, Subcommand};
 
 pub(super) use common::Common;
-pub(super) use inspect::{ExplainOptions, StatusOptions};
+pub(super) use inspect::{ExplainOptions, LookupOptions, StatusOptions};
 pub(super) use prepare::{CompileOptions, LibrariesOptions, MachinesOptions};
 pub(super) use run::{RecordOptions, RunOptions};
 pub(super) use split::{MergeOptions, PlanOptions};
@@ -43,6 +43,8 @@ pub(super) enum Command {
   Status(StatusOptions),
   /// Show why a test is selected or skipped
   Explain(ExplainOptions),
+  /// Show which tests ran a function or can read a file, without a build
+  Tests(LookupOptions),
   /// Choose how many machines a change needs, without a build
   Machines(MachinesOptions),
   /// Compile what the test programs share, but no test program

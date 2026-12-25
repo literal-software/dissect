@@ -6,11 +6,13 @@
 //! machines start. Each of them then selects its tests exactly.
 
 mod places;
+mod readers;
 mod unknown;
 
 use std::collections::HashSet;
 
-use places::Places;
+use places::RanFiles;
+pub(crate) use readers::readers;
 pub(crate) use unknown::count_tests;
 
 use crate::fingerprint::Digest;
@@ -99,8 +101,7 @@ impl Forecast {
 /// The parts of a record that a change concerns.
 struct Affected<'a> {
   present: &'a Present<'a>,
-  /// The source file of each version, where the name shows it.
-  files: Vec<Option<&'a str>>,
+  ran: RanFiles<'a>,
   changed: HashSet<String>,
 }
 
@@ -108,12 +109,10 @@ impl<'a> Affected<'a> {
   fn new(record: &'a Record, present: &'a Present<'a>) -> Self {
     let compiled = &record.compiled;
     let now = present.files.only(|it| compiled.contains(it));
-    let places = Places::new(present.crates, compiled.paths());
-    let versions = record.versions.all().iter();
 
     Self {
       present,
-      files: versions.map(|it| places.file_of(&it.readable)).collect(),
+      ran: RanFiles::new(record, present.crates),
       changed: compiled.changes(&now).into_iter().collect(),
     }
   }
@@ -123,11 +122,7 @@ impl<'a> Affected<'a> {
       return true;
     };
 
-    let ran: HashSet<_> = passed
-      .functions
-      .iter()
-      .filter_map(|it| self.files[*it as usize])
-      .collect();
+    let ran = self.ran.of(passed);
 
     if ran.iter().any(|it| self.changed.contains(*it)) {
       return true;
@@ -136,7 +131,6 @@ impl<'a> Affected<'a> {
     // The files that the test reads while it runs.
     let readable = &self.present.readable;
     let files = passed.files.changes(&readable.by(&test.to_string()));
-    let ran: Vec<_> = ran.into_iter().collect();
     files.iter().any(|it| readable.counts(it, test, &ran))
   }
 }

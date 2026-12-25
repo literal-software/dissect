@@ -1,4 +1,4 @@
-//! The options of `status` and `explain`.
+//! The options of `status`, `explain` and `tests`.
 
 use clap::Args;
 
@@ -23,4 +23,19 @@ pub(in crate::cli) struct ExplainOptions {
 
   #[command(flatten)]
   pub common: Common,
+}
+
+/// The options of `tests`.
+#[derive(Debug, Args)]
+pub(in crate::cli) struct LookupOptions {
+  /// A part of the path of a function, or the path of a file from the root of
+  /// the workspace
+  pub name: String,
+
+  #[command(flatten)]
+  pub common: Common,
+
+  /// Write the functions, the files and their tests as JSON
+  #[arg(long)]
+  pub json: bool,
 }

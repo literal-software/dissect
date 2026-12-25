@@ -6,6 +6,7 @@ One function for each command.
 - [`run.rs`](run.rs): `run` and `record`
 - [`status.rs`](status.rs): `status`
 - [`explain.rs`](explain.rs): `explain`
+- [`lookup.rs`](lookup.rs): `tests`
 - [`overview.rs`](overview.rs): shows the overview of a run
 - [`prepare.rs`](prepare.rs): `machines`, `libraries` and `compile`
 - [`split/`](split/): `plan`, `run --chunk` and `merge`
