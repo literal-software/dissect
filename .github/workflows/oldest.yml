@@ -37,7 +37,6 @@ jobs:
 
   # A manual run always tests. After a red run, the next day tests again.
   test:
-    name: Test
     needs: change
     if: >-
       github.event_name == 'workflow_dispatch'

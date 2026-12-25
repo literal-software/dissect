@@ -179,7 +179,6 @@ need a database, keys or other steps:
 ```yaml
 jobs:
   plan:
-    name: Plan
     runs-on: ubuntu-latest
     outputs:
       chunks: ${{ steps.plan.outputs.chunks }}
@@ -191,7 +190,6 @@ jobs:
           options: --workspace
 
   run:
-    name: Run
     needs: plan
     if: needs.plan.outputs.chunks != '[]'
     runs-on: ubuntu-latest
@@ -207,7 +205,6 @@ jobs:
           chunk: ${{ matrix.chunk }}
 
   save:
-    name: Save
     needs: [plan, run]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest

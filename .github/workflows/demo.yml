@@ -27,7 +27,6 @@ concurrency:
 
 jobs:
   plan:
-    name: Plan
     runs-on: ubuntu-latest
     permissions: &replace
       contents: read
@@ -58,7 +57,6 @@ jobs:
           all: ${{ inputs.all || false }}
 
   run:
-    name: Run
     needs: plan
     if: needs.plan.outputs.machines != '[]'
     runs-on: ubuntu-latest
@@ -78,7 +76,6 @@ jobs:
           all: ${{ inputs.all || false }}
 
   save:
-    name: Save
     needs: [plan, run]
     if: >-
       ${{ !cancelled() && needs.plan.result == 'success'

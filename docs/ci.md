@@ -29,14 +29,14 @@ The nightly run selects every test, as a check on the records.
 
 The run shows these checks:
 
-- **`tests / Plan`**: compiles the tests and selects those that the change
+- **`tests / plan`**: compiles the tests and selects those that the change
   affects. When they fit into one part, it also runs them and saves the
   results, and the other checks are skipped.
-- **`tests / Run (1)`**: one check for each part.
-- **`tests / Save`**: saves the results for the next run, and fails when a test
+- **`tests / run (1)`**: one check for each part.
+- **`tests / save`**: saves the results for the next run, and fails when a test
   failed or did not run. Its name is the same for any number of parts, so a
   branch rule can require it. It is skipped only when every test passed in
-  `Plan` or in an earlier run on the same files.
+  `plan` or in an earlier run on the same files.
 
 | Input | Meaning | Default |
 | --- | --- | --- |
@@ -48,7 +48,7 @@ The run shows these checks:
 | `ignore` | Files that no build and no test reads, for `skip-tested`. One Git pattern on each line | none |
 | `runs-on` | The runner of every job | `ubuntu-latest` |
 
-`Plan` first looks for an earlier run that passed on the same files in the last
+`plan` first looks for an earlier run that passed on the same files in the last
 14 days, on any branch. When there is one, it stops after a few seconds. Set
 `skip-tested: false` to turn this off. The run then selects tests as usual, and
 `all: true` runs every test.
@@ -61,7 +61,6 @@ place of it when the tests need a service or a key:
 ```yaml
 jobs:
   plan:
-    name: Plan
     runs-on: ubuntu-latest
     outputs:
       chunks: ${{ steps.plan.outputs.chunks }}
@@ -73,7 +72,6 @@ jobs:
           options: --workspace
 
   run:
-    name: Run
     needs: plan
     if: needs.plan.outputs.chunks != '[]'
     runs-on: ubuntu-latest
@@ -96,7 +94,6 @@ jobs:
           DATABASE_URL: postgres://postgres:postgres@localhost/postgres
 
   tests:
-    name: Save
     needs: [plan, run]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
@@ -155,7 +152,6 @@ env:
 
 jobs:
   plan:
-    name: Plan
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -172,7 +168,6 @@ jobs:
           options: --workspace
 
   test:
-    name: Test
     needs: plan
     if: needs.plan.outputs.machines != '[]'
     runs-on: ubuntu-latest
@@ -190,7 +185,6 @@ jobs:
           libraries: ${{ needs.plan.outputs.libraries }}
 
   save:
-    name: Save
     needs: [plan, test]
     if: >-
       ${{ !cancelled() && needs.plan.result == 'success'
