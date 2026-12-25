@@ -1,4 +1,4 @@
-//! Runs the script of `actions/check` with an imitation of GitHub's program.
+//! Runs the scripts of `actions/check` with an imitation of GitHub's program.
 
 #![cfg(unix)]
 #![allow(clippy::unwrap_used)]
@@ -12,6 +12,8 @@ use tempfile::TempDir;
 
 const SCRIPT: &str =
   concat!(env!("CARGO_MANIFEST_DIR"), "/actions/check/check.sh");
+const COUNT: &str =
+  concat!(env!("CARGO_MANIFEST_DIR"), "/actions/check/count.sh");
 
 /// Answers 1 for each artifact whose name is in the file `passed`, and fails
 /// when there is no such file.
@@ -163,4 +165,44 @@ fn another_set_of_options_has_its_own_state() {
 
   let (_, shards) = repository.check_with("pull_request", "other", "true");
   assert_eq!(shards, ALL);
+}
+
+/// The number of shards for a package with three test programs, each with
+/// `tests` tests.
+fn count(tests: usize, shards: &str, max_shards: &str) -> String {
+  let repository = Repository::new();
+  let manifest = "[package]\nname = \"shop\"\nedition = \"2024\"\n";
+  repository.write("files/Cargo.toml", manifest);
+  repository.write("files/src/lib.rs", "");
+
+  for program in ["one", "two", "three"] {
+    let text = "#[test]\nfn a() {}\n".repeat(tests);
+    repository.write(&format!("files/tests/{program}.rs"), &text);
+  }
+
+  repository.git(&["add", "files"]);
+  let output = Command::new(COUNT)
+    .current_dir(repository.folder.path().join("files"))
+    .env("SHARDS", shards)
+    .env("TESTS_PER_SHARD", "100")
+    .env("MAX_SHARDS", max_shards)
+    .output()
+    .unwrap();
+  assert!(output.status.success(), "{output:?}");
+
+  String::from_utf8(output.stdout).unwrap().trim().to_owned()
+}
+
+#[test]
+fn the_number_of_tests_decides_the_number_of_shards() {
+  if !Path::new(COUNT).exists() {
+    return;
+  }
+
+  assert_eq!(count(0, "", "8"), "1");
+  assert_eq!(count(33, "", "8"), "1");
+  assert_eq!(count(34, "", "8"), "2");
+  assert_eq!(count(500, "", "3"), "3", "the highest number");
+  assert_eq!(count(500, "", "8"), "4", "a library and three programs");
+  assert_eq!(count(500, "7", "8"), "7", "a fixed number");
 }

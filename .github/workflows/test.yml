@@ -66,6 +66,7 @@ jobs:
         with:
           # `all` asks for every test, also when they passed before.
           skip-tested: ${{ inputs.skip-tested && !inputs.all }}
+          shards: 1
           name: ${{ inputs.runs-on }} ${{ inputs.options }}
           ignore: ${{ inputs.ignore }}
       - id: plan

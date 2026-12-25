@@ -178,10 +178,10 @@ and saves its own results. No job of `run` or `merge` is necessary.
   packages whose tests in `tests/` it has. A test that starts a program of
   another package does not find it.
 
-### Skip what already passed
+### Choose the machines and skip what already passed
 
-A second run on the same files starts every machine, only to find that nothing
-changed. A small job in front of the others prevents it:
+A small job in front of the others chooses the number of machines. It also
+leaves out those that already passed on the same files:
 
 ```yaml
 jobs:
@@ -196,7 +196,6 @@ jobs:
       - id: check
         uses: literal-software/dissect/actions/check@v0
         with:
-          shards: 3
           ignore: |
             docs/**
 
@@ -221,6 +220,12 @@ jobs:
           shard: ${{ matrix.shard }}
 ```
 
+- **Number of machines:** one for each 100 tests of the project, and at most 8.
+  `tests-per-shard` and `max-shards` change this, and `shards: 3` sets a fixed
+  number. There are never more machines than test programs.
+- **All tests count:** the number is chosen before anything is compiled, so it
+  does not depend on the change. A number that changed with each pull request
+  would also move the programs to machines without a build and a record of them.
 - **Same files:** the check compares all files of the commit, except those of
   `ignore`. A shard is skipped when it passed on the same files in the last 14
   days, on any branch. After a failure, only the shards that failed start again.

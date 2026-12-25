@@ -10,8 +10,18 @@ inputs:
       before
     default: "true"
   shards:
-    description: The number of machines
-    default: "1"
+    description: >-
+      A fixed number of machines. Without it, the number of tests decides
+    default: ""
+  tests-per-shard:
+    description: The number of tests in the project for each machine
+    default: "100"
+  max-shards:
+    description: The highest number of machines
+    default: "8"
+  working-directory:
+    description: The folder of the Cargo workspace
+    default: .
   name:
     description: >-
       A name for this set of options. Two jobs that test the same files in
@@ -29,6 +39,9 @@ outputs:
       The shards that have to run as a JSON list for a matrix, such as
       `["1/3","3/3"]`. It is `[]` when every shard passed before
     value: ${{ steps.check.outputs.shards }}
+  total:
+    description: The number of machines, also of those that do not run
+    value: ${{ steps.count.outputs.total }}
   key:
     description: The name of this state, for `actions/passed`
     value: ${{ steps.check.outputs.key }}
@@ -36,12 +49,24 @@ outputs:
 runs:
   using: composite
   steps:
+    - id: count
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        SHARDS: ${{ inputs.shards }}
+        TESTS_PER_SHARD: ${{ inputs.tests-per-shard }}
+        MAX_SHARDS: ${{ inputs.max-shards }}
+        SCRIPT: ${{ github.action_path }}/count.sh
+      run: |
+        total=$("$SCRIPT")
+        echo "total=$total" | tee -a "$GITHUB_OUTPUT"
+
     - id: check
       shell: bash
       env:
         GH_TOKEN: ${{ github.token }}
         SKIP_TESTED: ${{ inputs.skip-tested }}
-        SHARDS: ${{ inputs.shards }}
+        SHARDS: ${{ steps.count.outputs.total }}
         NAME: ${{ inputs.name }}
         IGNORE: ${{ inputs.ignore }}
         SCRIPT: ${{ github.action_path }}/check.sh
