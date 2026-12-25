@@ -82,6 +82,19 @@ pub(crate) enum Runner {
 }
 
 impl Settings {
+  /// Whether a rule names the file.
+  pub fn has_rule(&self, path: &str) -> bool {
+    let mut rules = self.files.iter();
+    rules.any(|rule| rule.paths.match_path(path))
+  }
+
+  /// Whether `ignore` leaves the file out. A file that a rule or `watch`
+  /// names is never left out.
+  pub fn ignores(&self, path: &str) -> bool {
+    let is_wanted = self.has_rule(path) || self.watch.match_path(path);
+    !is_wanted && self.ignore.match_path(path)
+  }
+
   /// Reads the settings of a workspace, or of a package that is no
   /// workspace.
   pub(in crate::project) fn read(metadata: &Metadata) -> Result<Self> {

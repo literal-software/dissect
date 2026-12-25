@@ -54,7 +54,7 @@ impl Files {
 
       let is_left_out = entry.path() == record_file
         || manifests.contains(entry.path())
-          && !has_rule(&workspace.settings, &name);
+          && !workspace.settings.has_rule(&name);
 
       if is_file && !is_left_out {
         paths.push((name, entry.into_path()));
@@ -85,7 +85,7 @@ impl Files {
     compiled: &HashSet<String>,
   ) -> Self {
     let is_relevant =
-      |path: &str| compiled.contains(path) || !is_ignored(settings, path);
+      |path: &str| compiled.contains(path) || !settings.ignores(path);
 
     self.only(is_relevant)
   }
@@ -99,7 +99,7 @@ impl Files {
     is_compiled: impl Fn(&str) -> bool,
   ) -> Self {
     self.only(|path| {
-      !sources.contains(path) || is_compiled(path) || has_rule(settings, path)
+      !sources.contains(path) || is_compiled(path) || settings.has_rule(path)
     })
   }
 
@@ -149,17 +149,6 @@ impl FromIterator<(String, Digest)> for Files {
   fn from_iter<T: IntoIterator<Item = (String, Digest)>>(files: T) -> Self {
     Self(files.into_iter().collect())
   }
-}
-
-/// A file that the settings ask for is never ignored.
-fn is_ignored(settings: &Settings, path: &str) -> bool {
-  let is_wanted = has_rule(settings, path) || settings.watch.match_path(path);
-  !is_wanted && settings.ignore.match_path(path)
-}
-
-fn has_rule(settings: &Settings, path: &str) -> bool {
-  let mut rules = settings.files.iter();
-  rules.any(|rule| rule.paths.match_path(path))
 }
 
 #[cfg(test)]
