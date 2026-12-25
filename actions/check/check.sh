@@ -26,10 +26,11 @@ state_key() {
   } | git hash-object --stdin
 }
 
-# Other events run every shard. The main branch then takes over the records of
-# the pull request, and a nightly run tests everything.
+# A merge has the files of its pull request when the main branch did not move.
+# A manual or a nightly run starts every shard.
 may_skip() {
-  [ "$SKIP_TESTED" = true ] && [ "$GITHUB_EVENT_NAME" = pull_request ]
+  [ "$SKIP_TESTED" = true ] &&
+    [[ $GITHUB_EVENT_NAME == pull_request || $GITHUB_EVENT_NAME == push ]]
 }
 
 # A fork can write artifacts too, so only those of this repository count.

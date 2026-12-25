@@ -5,6 +5,8 @@ on:
   pull_request:
   push:
     branches: [main]
+  schedule:
+    - cron: "41 4 * * *"
   workflow_dispatch:
     inputs:
       all:
@@ -79,7 +81,7 @@ jobs:
     needs: [plan, run]
     if: >-
       ${{ !cancelled() && needs.plan.result == 'success'
-      && needs.plan.outputs.machines != '[]' }}
+      && (needs.plan.outputs.machines != '[]' || github.event_name == 'push') }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions: *replace
@@ -88,6 +90,7 @@ jobs:
       - uses: ./actions/save
         with:
           working-directory: demo
+          machines: ${{ needs.plan.outputs.machines }}
       - if: needs.run.result == 'success'
         uses: ./actions/passed
         with:

@@ -188,14 +188,17 @@ jobs:
     needs: [plan, test]
     if: >-
       ${{ !cancelled() && needs.plan.result == 'success'
-      && needs.plan.outputs.machines != '[]' }}
+      && (needs.plan.outputs.machines != '[]' || github.event_name == 'push') }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
       actions: write
+      pull-requests: read
     steps:
       - uses: actions/checkout@v7
       - uses: literal-software/dissect/actions/save@v0
+        with:
+          machines: ${{ needs.plan.outputs.machines }}
 ```
 
 - **`machines`** chooses the number of machines before anything is compiled. It
@@ -204,11 +207,16 @@ jobs:
   compiles this build when none exists for the same outside packages.
 - **`test`** takes this build. It compiles the crates that changed since then
   and its share of the test programs, and runs the affected tests.
-- **`save`** joins the results of all machines for the next run.
+- **`save`** joins the results of all machines for the next run. After a merge
+  that starts no machine, it saves the results of the pull request.
 
-Run this workflow also on each push to `main`. When a library changed,
-`machines` then saves a new build, also without an affected test. The next pull
-requests start with it.
+Run this workflow also on each push to `main` and on a schedule:
+
+- **After a push**, `main` has the results, and new pull requests start with
+  them.
+- **In a nightly run**, `machines` saves a new build when a library changed. A
+  push also does this, but `check` skips most merges. Without a schedule, pull
+  requests can compile more and more crates.
 
 `machines` starts one machine for each 100 affected tests, and at most 8.
 `tests-per-machine` and `max-machines` change this. When nothing changed, no
@@ -257,8 +265,10 @@ last step:
   names. Otherwise the check takes one for the other.
 - **`ignore`:** name only files that no build and no test reads. A file in
   `include_str!` is part of a build.
-- **Pull requests only:** each other event runs the plan. The main branch then
-  takes over the results of the pull request.
+- **After a merge:** the files are those of the pull request when `main` did not
+  move, so no test starts. Run `save` then too, because it saves the results of
+  the pull request for the others.
+- **Nightly and manual runs** start the tests every time.
 - **Run again:** the button "Re-run all jobs" of GitHub tests again, because
   GitHub hides the notes of the run that it repeats.
 

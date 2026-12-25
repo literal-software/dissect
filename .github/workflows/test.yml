@@ -63,8 +63,11 @@ jobs:
       - id: check
         uses: literal-software/dissect/actions/check@v0
         with:
-          # `all` asks for every test, also when they passed before.
-          skip-tested: ${{ inputs.skip-tested && !inputs.all }}
+          # `all` asks for every test, also when they passed before. After a
+          # merge, `plan` saves the results of the pull request.
+          skip-tested: >-
+            ${{ inputs.skip-tested && !inputs.all
+            && github.event_name == 'pull_request' }}
           shards: 1
           name: ${{ inputs.runs-on }} ${{ inputs.options }}
           ignore: ${{ inputs.ignore }}
