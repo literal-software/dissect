@@ -12,4 +12,5 @@ Each test copies a sample project, changes it and runs a command.
 - [`split.rs`](split.rs): `plan`, `run --chunk` and `merge`
 - [`shard.rs`](shard.rs): several machines that compile at the same time
 - [`machines.rs`](machines.rs): the choice of the machines before a build
+- [`timings.rs`](timings.rs): the time of each phase of a command
 - [`demo.rs`](demo.rs): checks on the demo that no test is missed

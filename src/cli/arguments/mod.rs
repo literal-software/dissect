@@ -29,6 +29,10 @@ pub(super) enum Cargo {
 /// The arguments after `cargo dissect`.
 #[derive(Debug, Args)]
 pub(super) struct Arguments {
+  /// Print the time of each phase to stderr at the end
+  #[arg(long, global = true)]
+  pub timings: bool,
+
   /// What to do
   #[command(subcommand)]
   pub command: Command,

@@ -81,6 +81,63 @@ next `cargo dissect run` on the same state builds nothing and prints "Nothing
 changed". Other packages, features or another profile are another state, so
 that run builds and compares.
 
+## Time of each phase
+
+Each command accepts `--timings`. When the command ends, it prints a table to
+stderr, also after an error. Stdout stays the same. This is the table of a
+`cargo dissect run`:
+
+```text
+Time of each phase:
+  read the workspace         1.460 s
+  read the record            0.003 s
+  read the environment       0.060 s
+  read the dependencies      0.004 s
+  read the project files     0.038 s
+  look for a change          0.010 s
+  read the source files      0.040 s
+  build with Cargo          22.270 s
+  read the summaries         0.039 s
+  make the index             0.378 s
+  list the tests             1.549 s
+  find the named files       0.010 s
+  select the tests           0.001 s
+  run the tests              4.218 s
+  write the record           0.359 s
+  other                      0.012 s
+  total                     30.452 s
+```
+
+The first line is always the same. Each other line has the name of a phase and
+its wall time in seconds. The phases have the order in which they first ended.
+A phase that runs more than once has one line with the sum. A phase that a
+command does not have is not in the table.
+
+| Phase | What happens |
+| --- | --- |
+| `read the workspace` | Cargo describes the packages and their dependencies |
+| `read the record` | The record is read |
+| `read the environment` | The compiler and the build settings get a digest |
+| `read the dependencies` | Each crate from outside the workspace gets a digest |
+| `read the project files` | Each file of the project gets a digest |
+| `look for a change` | The project is compared with the record, without a build |
+| `estimate the tests` | `machines` estimates the number of affected tests |
+| `read the source files` | The source files get a digest and are searched for modules and `ignore` comments |
+| `build with Cargo` | Cargo compiles the tests, and the wrapper writes the summaries |
+| `read the summaries` | The summary of each crate is read |
+| `make the index` | The summaries are joined, and each function gets its digest |
+| `list the tests` | The test runner lists the tests |
+| `find the named files` | The strings in the source are searched for paths |
+| `select the tests` | The functions and files are compared with the record |
+| `pack the tests` | `plan` packs the compiled tests for the other machines |
+| `run the tests` | The test runner runs the selected tests |
+| `write the record` | The results go into the record |
+| `read the plan`, `write the plan` | The plan goes from one machine to the others |
+| `other` | The time outside all phases |
+| `total` | The time of the whole command |
+
+When a signal stops the command, there is no table.
+
 ## Safety
 
 A tool that skips tests must not skip one that would fail. The repository

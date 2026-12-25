@@ -30,6 +30,7 @@ mod record;
 mod report;
 mod select;
 mod storage;
+mod timings;
 
 use std::ffi::OsString;
 use std::process::ExitCode;

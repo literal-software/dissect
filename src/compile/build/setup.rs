@@ -10,6 +10,7 @@ use anyhow::{Context, Result, ensure};
 use crate::compile::summaries::{FORMAT, WITHOUT_LINES};
 use crate::compile::wrapper::{FUNCTION_NAMES, HAS_MARKS, SUMMARY_FOLDER};
 use crate::project::{Dependencies, Environment, Workspace};
+use crate::timings::{Phase, time};
 
 /// Sets up a Cargo command so that it makes, or finds, the instrumented
 /// build.
@@ -72,7 +73,7 @@ pub(super) fn prepare(
   // Cargo does not compile an unchanged crate again, so its summary would
   // stay missing.
   if workspace.build_folder().exists() {
-    clean_members(workspace)?;
+    time(Phase::Build, || clean_members(workspace))?;
   }
 
   // Start again with an empty folder.

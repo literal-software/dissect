@@ -21,6 +21,7 @@ use super::inputs::stale_sources;
 use crate::fingerprint::Digest;
 use crate::project::{Workspace, source_files};
 use crate::storage;
+use crate::timings::{Phase, time};
 
 /// 2000-01-01. It is older than any build.
 const OLD: Duration = Duration::from_secs(946_684_800);
@@ -107,12 +108,16 @@ pub(super) fn remember<T>(
     }
   }
 
-  let output = build()?;
+  let output = time(Phase::Build, build)?;
   storage::write(file, &contents)?;
   Ok(output)
 }
 
 fn read(workspace: &Workspace) -> Result<Contents> {
+  time(Phase::SourceFiles, || digests(workspace))
+}
+
+fn digests(workspace: &Workspace) -> Result<Contents> {
   source_files(workspace)?
     .into_par_iter()
     .map(|path| {

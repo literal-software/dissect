@@ -12,3 +12,4 @@ mod selection;
 mod shard;
 mod split;
 mod support;
+mod timings;

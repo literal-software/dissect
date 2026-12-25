@@ -60,6 +60,15 @@ if [ "$code" -eq 3 ]; then docker compose up --detach; fi
 `cargo dissect explain <test> --exit-code` does the same for the tests that it
 finds. Without the option, both commands end with 0 for any selection.
 
+`--timings` prints the time of each phase to stderr when a command ends:
+
+```bash
+cargo dissect status --timings
+```
+
+[docs/how-it-works.md](docs/how-it-works.md#time-of-each-phase) describes the
+phases.
+
 ## Which tests run
 
 A test runs when one of these is true:

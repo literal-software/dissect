@@ -15,6 +15,7 @@ use crate::forecast::{Forecast, count_tests};
 use crate::plan::{Machine, Size, machines};
 use crate::project::Shard;
 use crate::report::count;
+use crate::timings::{Phase, time};
 
 /// The result for scripts and CI systems.
 #[derive(Serialize)]
@@ -75,10 +76,8 @@ pub(in crate::cli) fn choose_machines(
       "{} of {total} without a record",
       count(unknown.len(), "shard")
     );
-    let sources = project.known_sources();
-    let files = sources.iter().map(String::as_str);
-    let tests = count_tests(&project.workspace.root, files).div_ceil(total);
-    let share = Forecast::unknown(tests);
+    let tests = time(Phase::Estimate, || known_tests(&project));
+    let share = Forecast::unknown(tests.div_ceil(total));
     shards.extend(unknown.into_iter().map(|shard| (shard, share)));
   }
 
@@ -100,6 +99,13 @@ pub(in crate::cli) fn choose_machines(
   }
 
   Ok(ExitCode::SUCCESS)
+}
+
+/// The number of tests in the source files that are known without a build.
+fn known_tests(project: &Project) -> usize {
+  let sources = project.known_sources();
+  let files = sources.iter().map(String::as_str);
+  count_tests(&project.workspace.root, files)
 }
 
 fn report(document: &Document) {

@@ -11,6 +11,7 @@ use crate::plan::{Bundle, Plan};
 use crate::process::exit_code;
 use crate::project::{Runner, Workspace};
 use crate::storage;
+use crate::timings::{Phase, time};
 
 /// Runs one part of a plan.
 pub(in crate::cli) fn chunk(options: &RunOptions) -> Result<ExitCode> {
@@ -18,9 +19,10 @@ pub(in crate::cli) fn chunk(options: &RunOptions) -> Result<ExitCode> {
     bail!("a part needs a plan and a number");
   };
 
-  let bundle = Plan::read(folder)?.into_tests()?;
+  let bundle = time(Phase::ReadPlan, || Plan::read(folder))?.into_tests()?;
+  let find = || Workspace::find_alone(&bundle.options);
   let execution = Execution {
-    workspace: &Workspace::find_alone(&bundle.options)?,
+    workspace: &time(Phase::Workspace, find)?,
     options: &bundle.options,
     runner: Runner::Nextest,
     include_ignored: bundle.include_ignored,
@@ -28,7 +30,9 @@ pub(in crate::cli) fn chunk(options: &RunOptions) -> Result<ExitCode> {
   };
 
   let tests = &bundle.chunk(number)?.tests;
-  let finished = run_archive(execution, &Bundle::archive(folder), tests)?;
+  let archive = Bundle::archive(folder);
+  let run = || run_archive(execution, &archive, tests);
+  let finished = time(Phase::TestRun, run)?;
 
   // Keep the results, also when a test failed.
   let results = options.results.clone();

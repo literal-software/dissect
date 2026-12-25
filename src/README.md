@@ -21,4 +21,5 @@ folder.
 - [`report/`](report/): writes the results for people and scripts
 - [`process.rs`](process.rs): exit codes of started programs
 - [`storage.rs`](storage.rs): compressed files with typed content
+- [`timings.rs`](timings.rs): the time of each phase of a command
 - [`tests/`](tests/): the unit tests, by the name of the tested file
