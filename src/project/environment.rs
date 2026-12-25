@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 use std::env;
 use std::path::Path;
 use std::process::Command;
+use std::sync::OnceLock;
 
 use anyhow::{Context, Result, ensure};
 use ignore::WalkBuilder;
@@ -95,7 +96,19 @@ pub(crate) fn host() -> Result<String> {
     .context("rustc does not name its host platform")
 }
 
+/// What the compiler says about itself. One process asks only once.
 fn compiler() -> Result<String> {
+  static ANSWER: OnceLock<String> = OnceLock::new();
+
+  if let Some(answer) = ANSWER.get() {
+    return Ok(answer.clone());
+  }
+
+  let answer = ask_compiler()?;
+  Ok(ANSWER.get_or_init(|| answer).clone())
+}
+
+fn ask_compiler() -> Result<String> {
   let rustc = env::var_os("RUSTC").unwrap_or_else(|| "rustc".into());
   let output = Command::new(rustc)
     .arg("-vV")
