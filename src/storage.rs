@@ -1,8 +1,9 @@
 //! Compressed files with typed content.
 
+use std::fmt::{self, Display, Formatter};
 use std::fs;
 use std::io::{Read, Write};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result};
 use flate2::Compression;
@@ -11,6 +12,17 @@ use flate2::write::DeflateEncoder;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use tempfile::NamedTempFile;
+
+/// The mark of an error about a file whose content cannot be decoded. An error
+/// without it has another cause, such as a missing permission.
+#[derive(Debug)]
+pub(crate) struct Damaged(pub PathBuf);
+
+impl Display for Damaged {
+  fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+    write!(formatter, "{} is damaged", self.0.display())
+  }
+}
 
 /// Writes the value. Another process sees the old file or the new one, and
 /// never a part of it.
@@ -39,18 +51,18 @@ pub(crate) fn write(path: &Path, value: &impl Serialize) -> Result<()> {
 ///
 /// # Errors
 ///
-/// Returns an error when the file is missing or damaged.
+/// Returns an error when the file cannot be read. When its content cannot be
+/// decoded, the error has the mark [`Damaged`].
 pub(crate) fn read<T: DeserializeOwned>(path: &Path) -> Result<T> {
-  let file = fs::File::open(path)
-    .with_context(|| format!("cannot open {}", path.display()))?;
+  let compressed = fs::read(path)
+    .with_context(|| format!("cannot read {}", path.display()))?;
   let mut bytes = Vec::new();
 
-  DeflateDecoder::new(file)
+  DeflateDecoder::new(compressed.as_slice())
     .read_to_end(&mut bytes)
-    .with_context(|| format!("{} is damaged", path.display()))?;
+    .with_context(|| Damaged(path.to_owned()))?;
 
-  postcard::from_bytes(&bytes)
-    .with_context(|| format!("{} is damaged", path.display()))
+  postcard::from_bytes(&bytes).with_context(|| Damaged(path.to_owned()))
 }
 
 #[cfg(test)]

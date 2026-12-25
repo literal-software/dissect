@@ -1,16 +1,17 @@
 //! The form in which a record is written to a file.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::path::Path;
+use std::fmt::{self, Display, Formatter};
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
-use anyhow::{Context, Result, ensure};
+use anyhow::{Context, Error, Result, ensure};
 use serde::{Deserialize, Serialize};
 
 use super::{Entry, Interner, Passed, Record, TestId, Version};
 use crate::fingerprint::Digest;
 use crate::project::{Environment, Files};
-use crate::storage;
+use crate::storage::{self, Damaged};
 
 /// Raise it when the layout of this type changes.
 const FORMAT: u32 = 3;
@@ -18,14 +19,34 @@ const FORMAT: u32 = 3;
 /// The layout without the last value, the time of the compiler.
 const WITHOUT_TIME: u32 = 2;
 
-/// Reads a record. A file of another version gives an empty one.
+/// The mark of an error about a file of a newer version of this program.
+#[derive(Debug)]
+struct Newer(PathBuf);
+
+impl Display for Newer {
+  fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+    let path = self.0.display();
+    write!(formatter, "{path} is from a newer version of cargo-dissect")
+  }
+}
+
+/// Reads a record. A file of an older version that is not supported gives an
+/// empty one.
 pub(super) fn read(path: &Path) -> Result<Record> {
   // The format is the first value in each version.
-  match storage::read::<u32>(path)? {
+  let record = match storage::read::<u32>(path)? {
     FORMAT => storage::read::<Stored>(path)?.unpack(),
     WITHOUT_TIME => storage::read::<Content>(path)?.unpack(),
-    _ => Ok(Record::default()),
-  }
+    0..WITHOUT_TIME => Ok(Record::default()),
+    _ => return Err(Error::msg(Newer(path.to_owned()))),
+  };
+
+  record.with_context(|| Damaged(path.to_owned()))
+}
+
+/// Whether the file was read, but this program cannot use its content.
+pub(super) fn is_unusable(error: &Error) -> bool {
+  error.is::<Damaged>() || error.is::<Newer>()
 }
 
 /// Writes a record.
@@ -171,12 +192,12 @@ impl StoredPassed {
     let last = functions.last().copied().unwrap_or_default() as usize;
     ensure!(
       functions.is_empty() || last < versions,
-      "the record is damaged"
+      "a function has no version"
     );
 
     Ok(Passed {
       functions,
-      files: files.context("the record is damaged")?.clone(),
+      files: files.context("a set of files is missing")?.clone(),
       startup: self.startup,
     })
   }

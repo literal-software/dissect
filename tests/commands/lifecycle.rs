@@ -20,6 +20,28 @@ fn a_broken_test_stays_selected_until_it_passes() {
 }
 
 #[test]
+fn a_damaged_record_selects_every_test() {
+  let project = Project::new();
+  let every = project.selected();
+  project.succeed(&["run"]);
+  assert!(project.selected().is_empty());
+
+  let record = project.path("target/dissect/default/record");
+  assert!(record.exists());
+  fs::write(&record, [255; 20]).unwrap();
+
+  let output = project.dissect(&["status"]);
+  let errors = String::from_utf8(output.stderr).unwrap();
+  assert!(output.status.success(), "{errors}");
+  assert!(errors.contains("warning: "), "{errors}");
+  assert!(errors.contains("record is damaged."), "{errors}");
+  assert_eq!(project.selected(), every);
+
+  project.succeed(&["run"]);
+  assert!(project.succeed(&["run"]).starts_with("Nothing changed."));
+}
+
+#[test]
 fn a_run_without_recording_selects_the_same_tests_again() {
   let project = Project::recorded();
   project.edit(CART, "price).sum()", "price).sum::<u32>()");

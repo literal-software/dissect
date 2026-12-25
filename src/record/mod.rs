@@ -50,17 +50,24 @@ pub(crate) struct Record {
 }
 
 impl Record {
-  /// Reads a record. A missing file and one of another version of this
-  /// program give an empty record.
+  /// Reads a record. A missing file gives an empty record. A file that is
+  /// damaged or from another version does too, because a record without an
+  /// entry can only select more tests.
   ///
   /// # Errors
   ///
-  /// Returns an error when the file is damaged.
+  /// Returns an error when the file exists and cannot be read.
   pub fn read(path: &Path) -> Result<Self> {
-    if path.exists() {
-      stored::read(path)
-    } else {
-      Ok(Self::default())
+    if !path.exists() {
+      return Ok(Self::default());
+    }
+
+    match stored::read(path) {
+      Err(error) if stored::is_unusable(&error) => {
+        eprintln!("warning: {error}. Every test without a new result runs.");
+        Ok(Self::default())
+      }
+      result => result,
     }
   }
 
