@@ -1,5 +1,6 @@
 //! The state before a build: the project and its record.
 
+use std::collections::HashSet;
 use std::path::PathBuf;
 
 use anyhow::Result;
@@ -9,8 +10,10 @@ use crate::cli::arguments::Common;
 use crate::compile::build;
 use crate::execute::Execution;
 use crate::fingerprint::Digest;
+use crate::forecast::{Forecast, Present};
 use crate::project::{
-  Dependencies, Environment, Files, Named, Runner, Workspace,
+  Dependencies, Environment, Files, Named, Readable, Runner, Shard, Workspace,
+  add_declared, mark_generated,
 };
 use crate::record::Record;
 
@@ -21,7 +24,7 @@ pub(in crate::cli) struct Project {
   pub record_file: PathBuf,
   pub common: Common,
   pub(super) environment: Environment,
-  dependencies: Dependencies,
+  pub(super) dependencies: Dependencies,
   files: Files,
 }
 
@@ -29,10 +32,12 @@ impl Project {
   /// Reads the project of the current folder.
   pub fn open(common: &Common) -> Result<Self> {
     let workspace = Workspace::find(&common.build)?;
-    let record_file = common
-      .record_file
-      .clone()
-      .unwrap_or_else(|| workspace.record_file());
+    let record_file = record_file(common, &workspace, common.build.shard);
+
+    // The records are no files of the project.
+    if let Some(folder) = &common.records {
+      mark_generated(folder)?;
+    }
 
     Ok(Self {
       record: Record::read(&record_file)?,
@@ -45,12 +50,56 @@ impl Project {
     })
   }
 
+  /// Goes on with the programs and the record of one shard.
+  pub fn take(&mut self, shard: Shard) -> Result<()> {
+    self.workspace.take(shard, &self.common.build)?;
+    self.record_file = record_file(&self.common, &self.workspace, Some(shard));
+    self.record = Record::read(&self.record_file)?;
+    Ok(())
+  }
+
   /// Whether every test passed on exactly this state of the project. Then no
   /// build is needed.
   pub fn is_settled(&self) -> bool {
     let settings = &self.workspace.settings;
+    let sources = self.known_sources();
+    let is_compiled = |path: &str| self.record.compiled.contains(path);
     let files = self.files.relevant(settings, &self.record.sources);
+    let files = files.of_build(settings, &sources, is_compiled);
     self.record.settled == Some(self.digest(&files))
+  }
+
+  /// The source files that are known without a build.
+  pub fn known_sources(&self) -> HashSet<String> {
+    let mut sources = self.record.sources.clone();
+    sources.extend(self.workspace.targets());
+    add_declared(&mut sources, &self.workspace.root);
+    sources
+  }
+
+  /// Estimates what a run has to do, without a build.
+  pub fn forecast(&self) -> Result<Forecast> {
+    let settings = &self.workspace.settings;
+    let sources = self.known_sources();
+    let files = self.files.relevant(settings, &sources);
+    let named = Named::read(&self.workspace, &sources)?;
+    let present = Present {
+      environment: &self.environment,
+      dependencies: self.dependencies.digest(),
+      files: &files,
+      readable: Readable::new(&files, settings, &sources, &named),
+      crates: &self.workspace.crates(),
+    };
+
+    Ok(Forecast::between(&self.record, &present))
+  }
+
+  /// One digest for the build of the packages from outside the workspace.
+  pub fn dependencies_state(&self) -> Digest {
+    let environment = self.environment.digest();
+    let dependencies = self.dependencies.digest();
+    let options = self.common.build.for_cargo();
+    Digest::of(format!("{environment} {dependencies} {options:?}"))
   }
 
   /// Builds the tests and lists them.
@@ -98,8 +147,21 @@ impl Project {
     let files = files.digest();
     let runner = self.runner();
     let ignored = self.common.include_ignored;
+    let contents = self.workspace.contents();
     Digest::of(format!(
-      "{environment} {dependencies} {files} {runner:?} {ignored}"
+      "{environment} {dependencies} {files} {runner:?} {ignored} {contents:?}"
     ))
   }
+}
+
+/// The options name the file, or a folder with one file for each shard.
+fn record_file(
+  common: &Common,
+  workspace: &Workspace,
+  shard: Option<Shard>,
+) -> PathBuf {
+  let name = shard.map_or("all".to_owned(), Shard::file_name);
+  let in_folder = common.records.as_ref().map(|folder| folder.join(name));
+  let file = common.record_file.clone().or(in_folder);
+  file.unwrap_or_else(|| workspace.record_file())
 }

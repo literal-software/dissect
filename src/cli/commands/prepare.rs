@@ -1,0 +1,102 @@
+//! `cargo dissect machines` and `cargo dissect dependencies`.
+
+use std::fs;
+use std::process::ExitCode;
+
+use anyhow::Result;
+use serde::Serialize;
+
+use crate::cli::arguments::{DependenciesOptions, MachinesOptions};
+use crate::cli::state::Project;
+use crate::compile::build_dependencies;
+use crate::fingerprint::Digest;
+use crate::forecast::{Forecast, count_tests};
+use crate::plan::{Machine, Size, machines};
+use crate::project::{Shard, Workspace};
+use crate::report::count;
+
+/// The result for scripts and CI systems.
+#[derive(Serialize)]
+struct Document {
+  /// The estimated number of affected tests.
+  tests: usize,
+  machines: Vec<Machine>,
+  /// The name of the build of the packages from outside the workspace.
+  dependencies: Digest,
+}
+
+/// Compiles the packages from outside the workspace.
+pub(in crate::cli) fn dependencies(
+  options: &DependenciesOptions,
+) -> Result<ExitCode> {
+  let workspace = Workspace::find(&options.build)?;
+  let packages = build_dependencies(&workspace, &options.build)?;
+  println!("{} from outside the workspace", count(packages, "package"));
+  Ok(ExitCode::SUCCESS)
+}
+
+/// Chooses the machines for a run. It compiles nothing.
+pub(in crate::cli) fn choose_machines(
+  options: &MachinesOptions,
+) -> Result<ExitCode> {
+  let mut project = Project::open(&options.common)?;
+  let groups = project.workspace.group_count(&options.common.build)?;
+  let total = options.max_machines.clamp(1, groups.max(1));
+  let mut shards = Vec::new();
+  let mut unknown = Vec::new();
+
+  for shard in Shard::all(total) {
+    project.take(shard)?;
+
+    if project.record.is_empty() {
+      unknown.push(shard);
+    } else if options.all {
+      shards.push((shard, Forecast::everything(&project.record)));
+    } else if !project.is_settled() {
+      shards.push((shard, project.forecast()?));
+    }
+  }
+
+  // A shard without a record gets an equal share of all tests.
+  if !unknown.is_empty() {
+    let sources = project.known_sources();
+    let files = sources.iter().map(String::as_str);
+    let tests = count_tests(&project.workspace.root, files).div_ceil(total);
+    let share = Forecast { tests, millis: 0 };
+    shards.extend(unknown.into_iter().map(|shard| (shard, share)));
+  }
+
+  let tests = shards.iter().map(|(_, it)| it.tests).sum();
+  let size = Size {
+    tests: options.tests_per_machine,
+    machines: options.max_machines,
+  };
+  let document = Document {
+    tests,
+    machines: machines(shards, size),
+    dependencies: project.dependencies_state(),
+  };
+
+  report(&document);
+
+  if let Some(path) = &options.out {
+    fs::write(path, serde_json::to_string_pretty(&document)? + "\n")?;
+  }
+
+  Ok(ExitCode::SUCCESS)
+}
+
+fn report(document: &Document) {
+  if document.machines.is_empty() {
+    println!("Nothing changed");
+    return;
+  }
+
+  let tests = count(document.tests, "test");
+  let machines = count(document.machines.len(), "machine");
+  println!("About {tests} on {machines}");
+
+  for machine in &document.machines {
+    println!("  {}: shards {}", machine.number, machine.shards);
+  }
+}

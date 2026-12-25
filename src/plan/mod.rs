@@ -7,9 +7,11 @@
 mod bundle;
 mod chunk;
 mod document;
+mod machines;
 mod state;
 
 pub(crate) use bundle::Bundle;
 pub(crate) use chunk::{Chunk, Limits, split};
 use document::Document;
+pub(crate) use machines::{Machine, Size, machines};
 pub(crate) use state::Plan;

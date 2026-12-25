@@ -4,6 +4,7 @@
 
 mod demo;
 mod lifecycle;
+mod machines;
 mod selection;
 mod shard;
 mod split;

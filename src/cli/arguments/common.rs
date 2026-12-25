@@ -24,4 +24,8 @@ pub(in crate::cli) struct Common {
   /// The file with the records of the tests
   #[arg(long, value_name = "FILE", env = "CARGO_DISSECT_RECORD_FILE")]
   pub record_file: Option<PathBuf>,
+
+  /// The folder with one record file for each shard
+  #[arg(long, value_name = "FOLDER", conflicts_with = "record_file")]
+  pub records: Option<PathBuf>,
 }
