@@ -6,6 +6,7 @@
 
 mod components;
 mod items;
+mod joined;
 mod outside;
 mod visits;
 
@@ -139,9 +140,10 @@ fn counted_functions(items: &Items, reach: &[Digest]) -> Vec<(Function, u64)> {
       || items.visits(),
       |visits, &node| {
         let item = &items.nodes[node];
+        let symbol = items.symbol(node);
         let function = Function {
-          name: symbol::normalize(&item.symbol).into_owned(),
-          readable: symbol::readable(&item.symbol),
+          name: symbol::normalize(symbol).into_owned(),
+          readable: symbol::readable(symbol),
           own: item.digest,
           digest: reach[node],
           source: item.source.clone(),
@@ -149,7 +151,7 @@ fn counted_functions(items: &Items, reach: &[Digest]) -> Vec<(Function, u64)> {
           ignored: false,
         };
 
-        (function, reference_of(&item.symbol))
+        (function, reference_of(symbol))
       },
     )
     .collect()

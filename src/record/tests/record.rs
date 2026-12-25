@@ -11,13 +11,7 @@ fn index() -> Index {
     source: None,
   };
   let definitions = ["f", "g", "h"].map(definition).to_vec();
-  let summary = Summary {
-    definitions,
-    unit: String::new(),
-    sources: Vec::new(),
-    millis: 0,
-  };
-  Index::new(vec![summary], &Dependencies::default())
+  Index::new(vec![Summary::of(&definitions)], &Dependencies::default())
 }
 
 fn trace(name: &str, functions: &[&str]) -> Trace {
