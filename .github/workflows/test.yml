@@ -62,7 +62,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - id: check
-        uses: literal-software/dissect/actions/check@v0
+        uses: literal-software/dissect/actions/check@8313271a0ea68e8f146c8ef58130fa03f7907498
         with:
           # `all` asks for every test, also when they passed before.
           skip-tested: ${{ inputs.skip-tested && !inputs.all }}
@@ -70,7 +70,7 @@ jobs:
           ignore: ${{ inputs.ignore }}
       - id: plan
         if: steps.check.outputs.shards != '[]'
-        uses: literal-software/dissect/actions/plan@v0
+        uses: literal-software/dissect/actions/plan@8313271a0ea68e8f146c8ef58130fa03f7907498
         with:
           options: ${{ inputs.options }}
           target-time: ${{ inputs.target-time }}
@@ -78,7 +78,7 @@ jobs:
           all: ${{ inputs.all }}
           run-here: true
       - if: steps.plan.outputs.finished == 'true'
-        uses: literal-software/dissect/actions/passed@v0
+        uses: literal-software/dissect/actions/passed@8313271a0ea68e8f146c8ef58130fa03f7907498
         with:
           key: ${{ steps.check.outputs.key }}
 
@@ -93,7 +93,7 @@ jobs:
         chunk: ${{ fromJSON(needs.plan.outputs.chunks) }}
     steps:
       - uses: actions/checkout@v7
-      - uses: literal-software/dissect/actions/run@v0
+      - uses: literal-software/dissect/actions/run@8313271a0ea68e8f146c8ef58130fa03f7907498
         with:
           chunk: ${{ matrix.chunk }}
 
@@ -107,7 +107,7 @@ jobs:
     runs-on: ${{ inputs.runs-on }}
     steps:
       - uses: actions/checkout@v7
-      - uses: literal-software/dissect/actions/merge@v0
-      - uses: literal-software/dissect/actions/passed@v0
+      - uses: literal-software/dissect/actions/merge@8313271a0ea68e8f146c8ef58130fa03f7907498
+      - uses: literal-software/dissect/actions/passed@8313271a0ea68e8f146c8ef58130fa03f7907498
         with:
           key: ${{ needs.plan.outputs.key }}

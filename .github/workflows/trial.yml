@@ -1,0 +1,19 @@
+name: Trial
+on:
+  pull_request:
+permissions:
+  contents: read
+  actions: read
+  pull-requests: read
+jobs:
+  on:
+    name: Check on
+    uses: ./.github/workflows/test.yml
+    with:
+      options: --lib --locked
+  off:
+    name: Check off
+    uses: ./.github/workflows/test.yml
+    with:
+      options: --lib --locked
+      skip-tested: false
