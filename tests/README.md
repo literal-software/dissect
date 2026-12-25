@@ -7,3 +7,4 @@ Tests of the whole program. The unit tests are next to the code in `src`.
 - [`fixtures/`](fixtures/): the sample projects
 - [`readmes.rs`](readmes.rs): checks that each README names every file of its
   folder
+- [`save.rs`](save.rs): runs the script of `actions/save`
