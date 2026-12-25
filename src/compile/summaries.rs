@@ -12,6 +12,9 @@ use crate::storage;
 /// The extension of a summary file.
 const EXTENSION: &str = "summary";
 
+/// The file beside the summaries that says that a crate has no line tables.
+pub(super) const WITHOUT_LINES: &str = "without-lines";
+
 /// Raise it when the layout of a summary changes. A build with other summaries
 /// does not count then, because this program cannot read them.
 pub(crate) const FORMAT: u32 = 2;

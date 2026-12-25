@@ -124,7 +124,8 @@ Use it for code whose result no test checks, such as logs. A new name for the
 function still selects its tests, because their code changes too. When the
 comment is removed, the changes since then count.
 
-The comment does not cover derived traits, constants and statics.
+The comment does not cover derived traits, constants and statics. In a profile
+without debug information, the workspace compiles again after the first comment.
 
 ## Crash reports
 

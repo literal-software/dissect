@@ -212,9 +212,18 @@ fn a_watched_file_selects_every_test() {
 /// Excludes a function of the sample and records every test.
 fn recorded_with_mark() -> Project {
   let project = Project::new();
-  project.edit(RECEIPT, ROW, &format!("{MARK}{ROW}"));
+  add_mark(&project);
   project.succeed(&["run"]);
   project
+}
+
+fn add_mark(project: &Project) {
+  project.edit(RECEIPT, ROW, &format!("{MARK}{ROW}"));
+}
+
+fn remove_debug_information(project: &Project) {
+  let profile = "[profile.dev]\ndebug = false\n\n[workspace]\n";
+  project.edit("Cargo.toml", "[workspace]\n", profile);
 }
 
 const MARK: &str = "// dissect: ignore\n";
@@ -232,6 +241,34 @@ fn a_marked_function_selects_nothing() {
   // The function beside it has no mark.
   project.edit(RECEIPT, "{item:?}", "{item:#?}");
   assert_eq!(project.selected(), names(&["receipt describe"]));
+}
+
+#[test]
+fn a_mark_counts_without_debug_information() {
+  let project = Project::new();
+  remove_debug_information(&project);
+  add_mark(&project);
+  project.succeed(&["run"]);
+
+  project.edit(RECEIPT, ROW_BODY, "line!(item.label, 9)");
+  assert_eq!(project.selected(), names(&[]));
+
+  // The function beside it has no mark.
+  project.edit(RECEIPT, "{item:?}", "{item:#?}");
+  assert_eq!(project.selected(), names(&["receipt describe"]));
+}
+
+#[test]
+fn the_first_mark_counts_without_debug_information() {
+  let project = Project::new();
+  remove_debug_information(&project);
+  project.succeed(&["run"]);
+
+  add_mark(&project);
+  assert_eq!(project.selected(), names(&[]));
+
+  project.edit(RECEIPT, ROW_BODY, "line!(item.label, 9)");
+  assert_eq!(project.selected(), names(&[]));
 }
 
 #[test]

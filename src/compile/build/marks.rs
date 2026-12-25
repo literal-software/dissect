@@ -10,8 +10,7 @@ use std::path::Path;
 use rayon::prelude::*;
 
 use crate::fingerprint::SourceLine;
-
-const MARK: &str = "// dissect: ignore";
+use crate::project::MARK;
 
 /// The marked lines of the source files.
 #[derive(Debug, Default)]

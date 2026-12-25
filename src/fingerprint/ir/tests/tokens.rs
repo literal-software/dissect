@@ -6,6 +6,7 @@ fn shown(line: &str) -> String {
     .map(|token| match token {
       Token::Text(text) => String::from_utf8_lossy(text).into_owned(),
       Token::Global(name) => format!("<{name}>"),
+      Token::DebugLocation => "[line]".to_owned(),
     })
     .collect()
 }
@@ -24,6 +25,12 @@ fn metadata_numbers_are_left_out() {
     shown("  ret i64 %2, !dbg !213, !noundef !12"),
     shown("  ret i64 %2, !dbg !7, !noundef !3")
   );
+}
+
+#[test]
+fn a_debug_location_is_one_token() {
+  assert_eq!(shown("  ret void, !dbg !213"), "  ret void, [line]");
+  assert_eq!(shown("c\", !dbg !1\""), "c\", !dbg !1\"");
 }
 
 #[test]

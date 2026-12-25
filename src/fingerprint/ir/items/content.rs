@@ -33,6 +33,7 @@ impl ContentWriter {
       match token {
         Token::Text(text) => self.text.extend_from_slice(text),
         Token::Global(name) => self.reference(name, constants),
+        Token::DebugLocation => self.remove_separator(),
       }
     }
 
@@ -58,6 +59,15 @@ impl ContentWriter {
 
     self.field(content.digest);
     self.references.extend(content.references.iter().cloned());
+  }
+
+  /// Removes the `, ` after an instruction or the space after a signature.
+  fn remove_separator(&mut self) {
+    for byte in *b" ," {
+      if self.text.last() == Some(&byte) {
+        self.text.pop();
+      }
+    }
   }
 
   /// Adds a field with its length, so adjacent fields cannot run together.
