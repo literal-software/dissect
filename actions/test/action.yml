@@ -46,15 +46,20 @@ runs:
       shell: bash
       env:
         LIBRARIES: ${{ inputs.libraries }}
-      run: echo "folder=${LIBRARIES%%-*}" >> "$GITHUB_OUTPUT"
+      run: |
+        # The name ends with the folder and two digests.
+        name=${LIBRARIES%-*-*}
+        {
+          echo "folder=${name##*-}"
+          echo "packages=${LIBRARIES%-*}-"
+        } >> "$GITHUB_OUTPUT"
 
-    # Cargo compiles the libraries again when GitHub has deleted this cache.
+    # A newer build can have replaced this one since the plan.
     - uses: actions/cache/restore@v6
       with:
         path: ${{ inputs.working-directory }}/target/dissect/${{ steps.libraries.outputs.folder }}
-        key: >-
-          dissect-libraries-${{ runner.os }}-${{ runner.arch }}-${{
-          inputs.libraries }}
+        key: ${{ inputs.libraries }}
+        restore-keys: ${{ steps.libraries.outputs.packages }}
 
     - uses: actions/download-artifact@v8
       with:

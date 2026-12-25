@@ -5,8 +5,8 @@ how to use them.
 
 - [`check/`](check/): finds what already passed on the same files
 - [`plan/`](plan/): builds the tests and writes the plan
-- [`machines/`](machines/): chooses the machines for a change and compiles the
-  libraries
+- [`machines/`](machines/): chooses the machines for a change and saves a build of
+  the libraries
 - [`test/`](test/): compiles the test programs of one machine and runs the
   affected tests
 - [`save/`](save/): saves the results of all machines and deletes the files that

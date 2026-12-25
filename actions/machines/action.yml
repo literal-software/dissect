@@ -1,7 +1,7 @@
 name: Plan
 description: >-
-  Chooses how many machines a change needs, and compiles the libraries once for
-  all of them
+  Chooses how many machines a change needs, and gives them a saved build of the
+  libraries
 
 inputs:
   name:
@@ -31,7 +31,10 @@ outputs:
     value: ${{ steps.choose.outputs.machines }}
   libraries:
     description: The name of the compiled libraries, for `actions/test`
-    value: ${{ steps.choose.outputs.libraries }}
+    value: >-
+      ${{ steps.build.outcome == 'success'
+      && steps.saved.outputs.cache-primary-key
+      || steps.saved.outputs.cache-matched-key }}
 
 runs:
   using: composite
@@ -127,28 +130,33 @@ runs:
         retention-days: 1
         overwrite: true
 
-    # A push to the main branch often starts no machine. It still saves the
-    # libraries, because the next pull requests start with them.
-    - if: >-
-        steps.choose.outputs.machines != '[]' || github.event_name == 'push'
-      id: compiled
+    # The machines take the newest build with the same outside packages, and
+    # compile the crates that changed since then.
+    - if: steps.choose.outputs.machines != '[]' || github.event_name == 'push'
+      id: saved
       uses: actions/cache/restore@v6
       with:
         path: ${{ inputs.working-directory }}/target/dissect/${{ steps.choose.outputs.folder }}
         key: >-
           dissect-libraries-${{ runner.os }}-${{ runner.arch }}-${{
           steps.choose.outputs.libraries }}
+        restore-keys: >-
+          dissect-libraries-${{ runner.os }}-${{ runner.arch }}-${{
+          steps.choose.outputs.packages }}-
         lookup-only: true
 
-    # Cargo compiles only what is different from an older build.
+    # Without such a build, this job makes one. A push also makes one after
+    # each change of a library, because the next pull requests start with it.
     - if: >-
-        steps.compiled.outcome == 'success'
-        && steps.compiled.outputs.cache-hit != 'true'
+        steps.saved.outcome == 'success'
+        && steps.saved.outputs.cache-hit != 'true'
+        && (github.event_name == 'push'
+        || steps.saved.outputs.cache-matched-key == '')
       id: older
       uses: actions/cache/restore@v6
       with:
         path: ${{ inputs.working-directory }}/target/dissect/${{ steps.choose.outputs.folder }}
-        key: ${{ steps.compiled.outputs.cache-primary-key }}
+        key: ${{ steps.saved.outputs.cache-primary-key }}
         restore-keys: |
           dissect-libraries-${{ runner.os }}-${{ runner.arch }}-${{ steps.choose.outputs.packages }}-
           dissect-libraries-${{ runner.os }}-${{ runner.arch }}-${{ steps.choose.outputs.folder }}-
@@ -169,7 +177,7 @@ runs:
       uses: actions/cache/save@v6
       with:
         path: ${{ inputs.working-directory }}/target/dissect/${{ steps.choose.outputs.folder }}
-        key: ${{ steps.compiled.outputs.cache-primary-key }}
+        key: ${{ steps.saved.outputs.cache-primary-key }}
 
     - if: steps.build.outcome == 'success'
       shell: bash

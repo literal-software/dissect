@@ -205,12 +205,16 @@ jobs:
 ```
 
 - **`machines`** chooses the number of machines before anything is compiled. It
-  then compiles all that the test programs share: the packages from outside the
-  workspace, its libraries and its programs. It starts with the last saved
-  build, so only the changed crates are compiled.
-- **`test`** takes this build, compiles its share of the test programs, and runs
-  the affected tests.
+  also finds the last saved build of all that the test programs share: the
+  packages from outside the workspace, its libraries and its programs. It
+  compiles this build when none exists for the same outside packages.
+- **`test`** takes this build. It compiles the crates that changed since then
+  and its share of the test programs, and runs the affected tests.
 - **`save`** joins the results of all machines for the next run.
+
+Run this workflow also on each push to `main`. When a library changed,
+`machines` then saves a new build, also without an affected test. The next pull
+requests start with it.
 
 `machines` starts one machine for each 100 affected tests, and at most 8.
 `tests-per-machine` and `max-machines` change this. When nothing changed, no
