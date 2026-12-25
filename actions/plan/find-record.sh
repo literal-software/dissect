@@ -12,12 +12,19 @@ commit=${2:?$usage}
 artifact=${3:?$usage}
 folder=${4:?$usage}
 
-# The head commit of the pull request. A fork can change its own record, so
-# it does not count.
-find_head() {
+# The number of the pull request. A fork can change its own record, so it does
+# not count.
+find_pull_request() {
   gh api "repos/$repository/commits/$commit/pulls" --jq "
-    [.[] | select(.head.repo.full_name == \"$repository\")][0].head.sha // empty
+    [.[] | select(.head.repo.full_name == \"$repository\")][0].number // empty
   "
+}
+
+# The last commits of the pull request, the newest one first. The tests did
+# not start for a commit whose files had passed before, so it has no record.
+find_commits() {
+  gh api --paginate "repos/$repository/pulls/$1/commits?per_page=100" \
+    --jq '.[].sha' | tail -10 | sed '1!G;h;$!d'
 }
 
 # The run of the newest record with this name.
@@ -33,10 +40,19 @@ skip() {
   exit 0
 }
 
-head=$(find_head) || skip "The job has no permission to read pull requests"
-[ -n "$head" ] || skip "The commit belongs to no pull request"
+number=$(find_pull_request) ||
+  skip "The job has no permission to read pull requests"
+[ -n "$number" ] || skip "The commit belongs to no pull request"
 
-run=$(find_run "$head") || skip "The job has no permission to read artifacts"
+commits=$(find_commits "$number") ||
+  skip "The job has no permission to read pull requests"
+run=
+
+for head in $commits; do
+  run=$(find_run "$head") || skip "The job has no permission to read artifacts"
+  [ -z "$run" ] || break
+done
+
 [ -n "$run" ] || skip "The pull request has no record"
 
 new=$(mktemp -d)
