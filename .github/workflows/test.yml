@@ -27,6 +27,18 @@ on:
         description: Run every test
         type: boolean
         default: false
+      skip-tested:
+        description: >-
+          Do nothing in a pull request when the tests passed on the same files
+          before
+        type: boolean
+        default: true
+      ignore:
+        description: >-
+          Files that no build and no test reads, for `skip-tested`. One Git
+          pattern on each line
+        type: string
+        default: ""
       runs-on:
         description: The runner of every job
         type: string
@@ -43,11 +55,22 @@ jobs:
     name: Plan
     runs-on: ${{ inputs.runs-on }}
     outputs:
-      chunks: ${{ steps.plan.outputs.chunks }}
-      finished: ${{ steps.plan.outputs.finished }}
+      chunks: ${{ steps.plan.outputs.chunks || '[]' }}
+      finished: >-
+        ${{ steps.check.outputs.shards == '[]' || steps.plan.outputs.finished }}
+      key: ${{ steps.check.outputs.key }}
     steps:
       - uses: actions/checkout@v7
+      - id: check
+        uses: literal-software/dissect/actions/check@v0
+        with:
+          # `all` asks for every test, also when they passed before.
+          skip-tested: ${{ inputs.skip-tested && !inputs.all }}
+          shards: 1
+          name: ${{ inputs.runs-on }} ${{ inputs.options }}
+          ignore: ${{ inputs.ignore }}
       - id: plan
+        if: steps.check.outputs.shards != '[]'
         uses: literal-software/dissect/actions/plan@v0
         with:
           options: ${{ inputs.options }}
@@ -55,6 +78,10 @@ jobs:
           max-jobs: ${{ inputs.max-jobs }}
           all: ${{ inputs.all }}
           run-here: true
+      - if: steps.plan.outputs.finished == 'true'
+        uses: literal-software/dissect/actions/passed@v0
+        with:
+          key: ${{ steps.check.outputs.key }}
 
   run:
     name: Run
@@ -73,7 +100,7 @@ jobs:
 
   # The name stays the same for any number of parts, so a branch rule can
   # require this check. It is skipped only when `Plan` ran the tests itself and
-  # they passed.
+  # they passed, or when they passed on the same files before.
   merge:
     name: Save
     needs: [plan, run]
@@ -82,3 +109,6 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: literal-software/dissect/actions/merge@v0
+      - uses: literal-software/dissect/actions/passed@v0
+        with:
+          key: ${{ needs.plan.outputs.key }}

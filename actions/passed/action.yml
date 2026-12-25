@@ -1,0 +1,33 @@
+name: Passed
+description: >-
+  Notes that a shard passed, so that `actions/check` does not start it again
+  for the same files. Use it as the last step of the job
+
+inputs:
+  key:
+    description: The output `key` of `actions/check`
+    required: true
+  shard:
+    description: The share of this machine, such as `1/3`
+    default: 1/1
+
+runs:
+  using: composite
+  steps:
+    - id: name
+      shell: bash
+      env:
+        KEY: ${{ inputs.key }}
+        SHARD: ${{ inputs.shard }}
+      run: |
+        echo "$GITHUB_SHA" > "$RUNNER_TEMP/dissect-passed"
+        echo "name=dissect-passed-$KEY-${SHARD/\//-of-}" >> "$GITHUB_OUTPUT"
+
+    # The compiler and the runner change with time and are not in the files,
+    # so the note has an end.
+    - uses: actions/upload-artifact@v7
+      with:
+        name: ${{ steps.name.outputs.name }}
+        path: ${{ runner.temp }}/dissect-passed
+        retention-days: 14
+        overwrite: true

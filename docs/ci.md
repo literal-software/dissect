@@ -36,7 +36,7 @@ The run shows these checks:
 - **`tests / Save`**: saves the results for the next run, and fails when a test
   failed or did not run. Its name is the same for any number of parts, so a
   branch rule can require it. It is skipped only when every test passed in
-  `Plan`.
+  `Plan` or in an earlier run on the same files.
 
 | Input | Meaning | Default |
 | --- | --- | --- |
@@ -44,7 +44,14 @@ The run shows these checks:
 | `target-time` | How long the tests of one job may take, added up | `2m` |
 | `max-jobs` | The highest number of jobs | `8` |
 | `all` | Run every test | `false` |
+| `skip-tested` | Do nothing in a pull request when the tests passed on the same files before | `true` |
+| `ignore` | Files that no build and no test reads, for `skip-tested`. One Git pattern on each line | none |
 | `runs-on` | The runner of every job | `ubuntu-latest` |
+
+`Plan` first looks for an earlier run that passed on the same files in the last
+14 days, on any branch. When there is one, it stops after a few seconds. Set
+`skip-tested: false` to turn this off. The run then selects tests as usual, and
+`all: true` runs every test.
 
 ## Your own jobs (optional)
 
@@ -170,6 +177,75 @@ and saves its own results. No job of `run` or `merge` is necessary.
 - **Programs of other packages:** a job compiles only the programs of the
   packages whose tests in `tests/` it has. A test that starts a program of
   another package does not find it.
+
+### Choose the machines and skip what already passed
+
+A small job in front of the others chooses the number of machines. It also
+leaves out those that already passed on the same files:
+
+```yaml
+jobs:
+  check:
+    name: Check
+    runs-on: ubuntu-latest
+    outputs:
+      shards: ${{ steps.check.outputs.shards }}
+      key: ${{ steps.check.outputs.key }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: check
+        uses: literal-software/dissect/actions/check@v0
+        with:
+          ignore: |
+            docs/**
+
+  tests:
+    name: Test
+    needs: check
+    if: needs.check.outputs.shards != '[]'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.check.outputs.shards) }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: literal-software/dissect/actions/plan@v0
+        with:
+          options: --workspace
+          shard: ${{ matrix.shard }}
+      - uses: literal-software/dissect/actions/passed@v0
+        with:
+          key: ${{ needs.check.outputs.key }}
+          shard: ${{ matrix.shard }}
+```
+
+- **Number of machines:** one for each 100 tests of the project, and at most 8.
+  `tests-per-shard` and `max-shards` change this, and `shards: 3` sets a fixed
+  number. There are never more machines than test programs.
+- **All tests count:** the number is chosen before anything is compiled, so it
+  does not depend on the change. A number that changed with each pull request
+  would also move the programs to machines without a build and a record of them.
+- **Same files:** the check compares all files of the commit, except those of
+  `ignore`. A shard is skipped when it passed on the same files in the last 14
+  days, on any branch. After a failure, only the shards that failed start again.
+- **Turn it off:** `skip-tested: false` on `check` starts every shard. An
+  expression turns it off for some runs only, for example for a pull request
+  with a label:
+  `skip-tested: ${{ !contains(github.event.pull_request.labels.*.name, 'no-skip') }}`.
+- **Run again:** the button "Re-run all jobs" of GitHub starts every shard too,
+  because GitHub hides the notes of the run that it repeats.
+- **`name`:** two jobs that test the same files with other options need two
+  names. Otherwise the check takes one for the other.
+- **`ignore`:** name only files that no build and no test reads. A file in
+  `include_str!` is part of a build.
+- **Pull requests only:** each other event starts every shard. The main branch
+  then takes over the records of the pull request and runs none of its tests
+  again.
+- **One machine:** no job in front is necessary. Use `check` as a step before
+  `plan`, as the ready-made workflow does.
+
+It needs the permission `actions: read`.
 
 ### Several sets of options
 
