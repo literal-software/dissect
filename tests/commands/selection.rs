@@ -49,6 +49,26 @@ fn a_static_selects_the_tests_of_its_users() {
 }
 
 #[test]
+fn a_static_with_a_file_name_selects_the_tests_of_its_users() {
+  let page = "pub struct Page {\n  file: &'static str,\n  lines: u32,\n  \
+              columns: u32,\n}\n\npub static PAGE: Page =\n  \
+              Page { file: \"src/main.rs\", lines: 700, columns: 80 };\n\n";
+  let discounts = "/// The discount for";
+
+  let project = Project::new();
+  project.edit(CART, discounts, &format!("{page}{discounts}"));
+  project.edit(
+    CART,
+    "DISCOUNTS[self.items.len()]",
+    "DISCOUNTS[self.items.len()].min(PAGE.lines + PAGE.columns)",
+  );
+  project.succeed(&["run"]);
+
+  project.edit(CART, "lines: 700", "lines: 600");
+  assert_eq!(project.selected(), names(&["cart discount"]));
+}
+
+#[test]
 fn a_lazy_static_selects_the_tests_of_its_users() {
   check(CART, "\"Hello\"", "\"Hi\"", &["cart greets"]);
 }
