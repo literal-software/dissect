@@ -27,6 +27,7 @@ pub(crate) fn archive(
     .arg("--archive-file")
     .arg(absolute(file)?)
     .args(execution.options.for_nextest())
+    .args(&execution.workspace.targets)
     .args(programs(selected));
   instrument(&mut command, execution.workspace)?;
 

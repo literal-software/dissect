@@ -7,4 +7,5 @@ Each test copies a sample project, changes it and runs a command.
 - [`lifecycle.rs`](lifecycle.rs): several runs of one project
 - [`selection.rs`](selection.rs): one change and the tests that it selects
 - [`split.rs`](split.rs): `plan`, `run --chunk` and `merge`
+- [`shard.rs`](shard.rs): several machines that compile at the same time
 - [`demo.rs`](demo.rs): checks on the demo that no test is missed

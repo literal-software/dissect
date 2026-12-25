@@ -5,5 +5,6 @@
 mod demo;
 mod lifecycle;
 mod selection;
+mod shard;
 mod split;
 mod support;
