@@ -110,8 +110,18 @@ fn a_macro_selects_the_tests_of_its_users() {
 
 #[test]
 fn a_procedural_macro_selects_the_tests_of_its_users() {
-  let users = ["receipt heading", "receipt heading_in_a_process"];
+  let users = [
+    "receipt heading",
+    "receipt heading_in_a_process",
+    "receipt heading_in_a_stopped_process",
+  ];
   check("labels/src/lib.rs", "RECEIPT", "BILL", &users);
+}
+
+#[test]
+fn a_program_that_a_signal_stops_selects_the_test_that_started_it() {
+  let user = ["receipt heading_in_a_stopped_process"];
+  check("shop/src/main.rs", "\"open\"", "\"shut\"", &user);
 }
 
 #[test]
@@ -297,7 +307,7 @@ fn a_field_for_a_registry_in_a_manifest_selects_nothing() {
 fn a_package_version_selects_everything() {
   let project = Project::recorded();
   project.edit("shop/Cargo.toml", "0.1.0", "0.1.1");
-  assert_eq!(project.selected().len(), 18);
+  assert_eq!(project.selected().len(), 19);
 }
 
 #[test]

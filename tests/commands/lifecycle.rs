@@ -57,7 +57,7 @@ fn a_run_without_recording_selects_the_same_tests_again() {
 fn an_unchanged_project_needs_no_build() {
   let project = Project::recorded();
   let text = project.succeed(&["run"]);
-  assert_eq!(text, "Nothing changed. 18 tests up to date\n");
+  assert_eq!(text, "Nothing changed. 19 tests up to date\n");
 }
 
 #[test]
