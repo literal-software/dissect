@@ -87,6 +87,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: ./actions/save
+        with:
+          working-directory: demo
       - if: needs.run.result == 'success'
         uses: ./actions/passed
         with:
