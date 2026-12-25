@@ -30,12 +30,6 @@ inputs:
       Set to `true` to run the tests in this job when they fit into one part.
       The job must have all that the tests need, such as a database
     default: "false"
-  shard:
-    description: >-
-      The share of this machine, such as `1/3`, when several machines compile
-      at the same time. The job then runs its own tests and saves the results,
-      so it needs all that `run-here` needs
-    default: ""
   working-directory:
     description: The folder of the Cargo workspace
     default: .
@@ -59,18 +53,6 @@ runs:
     - uses: taiki-e/install-action@v2
       with:
         tool: nextest
-
-    # Each machine has a build and a record of its own.
-    - id: name
-      shell: bash
-      env:
-        NAME: ${{ inputs.name }}
-        SHARD: ${{ inputs.shard }}
-      run: |
-        # The shard comes first. A cache is found by the start of its name.
-        shard=${SHARD:+shard-${SHARD/\//-of-}-}
-        echo "shard=$shard" >> "$GITHUB_OUTPUT"
-        echo "name=$shard$NAME" >> "$GITHUB_OUTPUT"
 
     - id: source
       shell: bash
@@ -102,10 +84,9 @@ runs:
       working-directory: ${{ inputs.working-directory }}
       env:
         PLACE: ${{ runner.os }}-${{ github.workflow }}-${{ github.job }}
-        SHARD: ${{ steps.name.outputs.shard }}
       run: |
         compiler=$(rustc -vV | git hash-object --stdin)
-        echo "key=dissect-build-$PLACE-$SHARD$compiler" >> "$GITHUB_OUTPUT"
+        echo "key=dissect-build-$PLACE-$compiler" >> "$GITHUB_OUTPUT"
 
     # The newest build of the main branch, also when a dependency changed
     # since. Cargo compiles only the crates that are different.
@@ -136,14 +117,14 @@ runs:
     - uses: actions/cache/restore@v6
       with:
         path: ${{ inputs.working-directory }}/dissect-record
-        key: dissect-record-${{ runner.os }}-${{ steps.name.outputs.name }}-${{ github.run_id }}
-        restore-keys: dissect-record-${{ runner.os }}-${{ steps.name.outputs.name }}-
+        key: dissect-record-${{ runner.os }}-${{ inputs.name }}-${{ github.run_id }}
+        restore-keys: dissect-record-${{ runner.os }}-${{ inputs.name }}-
 
     - if: github.event_name == 'push'
       shell: bash
       env:
         GH_TOKEN: ${{ github.token }}
-        ARTIFACT: dissect-record-${{ runner.os }}-${{ steps.name.outputs.name }}
+        ARTIFACT: dissect-record-${{ runner.os }}-${{ inputs.name }}
         FOLDER: ${{ inputs.working-directory }}
         SCRIPT: ${{ github.action_path }}/find-record.sh
       run: >-
@@ -157,17 +138,9 @@ runs:
         TARGET_TIME: ${{ inputs.target-time }}
         MAX_JOBS: ${{ inputs.max-jobs }}
         RUN_HERE: ${{ inputs.run-here }}
-        SHARD: ${{ inputs.shard }}
         ALL: ${{ inputs.all == 'true' && '--all' || '' }}
         PROGRAM: ${{ runner.temp }}/dissect/bin/cargo-dissect
       run: |
-        # The other machines have other programs, so none can take a part.
-        if [ -n "$SHARD" ]; then
-          OPTIONS="$OPTIONS --shard $SHARD"
-          MAX_JOBS=1
-          RUN_HERE=true
-        fi
-
         # shellcheck disable=SC2086 # The options are several words.
         "$PROGRAM" dissect plan $OPTIONS $ALL --new-checkout \
           --target-time "$TARGET_TIME" --max-jobs "$MAX_JOBS" \
@@ -193,7 +166,7 @@ runs:
     - if: steps.plan.outputs.here != 'true'
       uses: actions/upload-artifact@v7
       with:
-        name: dissect-plan-${{ steps.name.outputs.name }}
+        name: dissect-plan-${{ inputs.name }}
         path: ${{ inputs.working-directory }}/dissect-plan
         # Only the other jobs of this run read it.
         retention-days: 1
@@ -242,7 +215,7 @@ runs:
       with:
         path: ${{ inputs.working-directory }}/dissect-record
         key: >-
-          dissect-record-${{ runner.os }}-${{ steps.name.outputs.name }}-${{ github.run_id }}-${{
+          dissect-record-${{ runner.os }}-${{ inputs.name }}-${{ github.run_id }}-${{
           github.run_attempt }}
 
     # A merge of the pull request cannot read this cache. It finds the
@@ -253,7 +226,7 @@ runs:
       uses: actions/upload-artifact@v7
       with:
         name: >-
-          dissect-record-${{ runner.os }}-${{ steps.name.outputs.name }}-${{
+          dissect-record-${{ runner.os }}-${{ inputs.name }}-${{
           github.event.pull_request.head.sha }}
         path: ${{ inputs.working-directory }}/dissect-record
         retention-days: 14
