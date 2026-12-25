@@ -7,6 +7,8 @@ use super::Digest;
 /// The items of one compiled crate and the files it was compiled from.
 #[derive(Debug, Default, PartialEq, Serialize, Deserialize)]
 pub(crate) struct Summary {
+  /// The name of the compiled unit, to find it in the messages of Cargo.
+  pub unit: String,
   /// The functions and the statics.
   pub definitions: Vec<Definition>,
   /// The source files, as rustc names them in its dependency file.

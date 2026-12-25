@@ -25,6 +25,7 @@ fn index_with(
   dependencies: &Dependencies,
 ) -> Index {
   let summary = Summary {
+    unit: String::new(),
     definitions,
     sources: Vec::new(),
   };

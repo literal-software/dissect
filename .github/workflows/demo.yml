@@ -1,4 +1,4 @@
-# Runs the affected tests of the demo with the three actions.
+# Runs the affected tests of the demo with the actions of this repository.
 name: Demo
 
 on:
@@ -11,8 +11,8 @@ on:
         description: Run every test
         type: boolean
         default: false
-      max-jobs:
-        description: The highest number of jobs
+      max-machines:
+        description: The highest number of machines
         type: number
         default: 3
 
@@ -29,11 +29,15 @@ jobs:
   plan:
     name: Plan
     runs-on: ubuntu-latest
+    permissions: &replace
+      contents: read
+      # To delete the files that a newer one replaces.
+      actions: write
+      pull-requests: read
     timeout-minutes: 10
     outputs:
-      chunks: ${{ steps.plan.outputs.chunks || '[]' }}
-      finished: >-
-        ${{ steps.check.outputs.shards == '[]' || steps.plan.outputs.finished }}
+      machines: ${{ steps.plan.outputs.machines || '[]' }}
+      libraries: ${{ steps.plan.outputs.libraries }}
       key: ${{ steps.check.outputs.key }}
     steps:
       - uses: actions/checkout@v7
@@ -46,48 +50,48 @@ jobs:
             docs/**
       - id: plan
         if: steps.check.outputs.shards != '[]'
-        uses: ./actions/plan
+        uses: ./actions/machines
         with:
           working-directory: demo
           options: --workspace --locked
-          # The tests are fast. A short time shows how a run is split.
-          target-time: 1s
-          max-jobs: ${{ inputs.max-jobs || 3 }}
+          max-machines: ${{ inputs.max-machines || 3 }}
           all: ${{ inputs.all || false }}
-          run-here: true
-      - if: steps.plan.outputs.finished == 'true'
-        uses: ./actions/passed
-        with:
-          key: ${{ steps.check.outputs.key }}
 
   run:
     name: Run
     needs: plan
-    if: needs.plan.outputs.chunks != '[]'
+    if: needs.plan.outputs.machines != '[]'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     strategy:
       fail-fast: false
       matrix:
-        chunk: ${{ fromJSON(needs.plan.outputs.chunks) }}
+        machine: ${{ fromJSON(needs.plan.outputs.machines) }}
     steps:
       - uses: actions/checkout@v7
-      - uses: ./actions/run
+      - uses: ./actions/test
         with:
           working-directory: demo
-          chunk: ${{ matrix.chunk }}
+          options: --workspace --locked
+          machine: ${{ matrix.machine }}
+          libraries: ${{ needs.plan.outputs.libraries }}
+          all: ${{ inputs.all || false }}
 
-  merge:
+  save:
     name: Save
     needs: [plan, run]
-    if: ${{ !cancelled() && needs.plan.outputs.finished != 'true' }}
+    if: >-
+      ${{ !cancelled() && needs.plan.result == 'success'
+      && needs.plan.outputs.machines != '[]' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions: *replace
     steps:
       - uses: actions/checkout@v7
-      - uses: ./actions/merge
+      - uses: ./actions/save
         with:
           working-directory: demo
-      - uses: ./actions/passed
+      - if: needs.run.result == 'success'
+        uses: ./actions/passed
         with:
           key: ${{ needs.plan.outputs.key }}

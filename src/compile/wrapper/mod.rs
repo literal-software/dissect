@@ -29,6 +29,10 @@ pub(crate) const SUMMARY_FOLDER: &str = "CARGO_DISSECT_SUMMARIES";
 /// functions.
 pub(crate) const FUNCTION_NAMES: &str = "CARGO_DISSECT_NAMES";
 
+/// The variable that makes the wrapper refuse each test program, so that Cargo
+/// compiles only what they share. It names the file that shows another error.
+pub(crate) const SHARED_ONLY: &str = "CARGO_DISSECT_SHARED_ONLY";
+
 /// The folder for the summaries, when Cargo started this program.
 pub(crate) fn summary_folder() -> Option<PathBuf> {
   env::var_os(SUMMARY_FOLDER).map(PathBuf::from)
@@ -50,10 +54,16 @@ pub(crate) fn run(arguments: &[OsString], folder: &Path) -> Result<ExitCode> {
     return Ok(exit_code(command.args(arguments).status()?));
   };
 
+  let failure = env::var_os(SHARED_ONLY);
+
+  if failure.is_some() && invocation.is_test_program() {
+    return Ok(ExitCode::FAILURE);
+  }
+
   let ir = IrFiles::new(&invocation)?;
+  let package = env::var_os("CARGO_PKG_NAME").unwrap_or_default();
 
   if invocation.makes_test_code() {
-    let package = env::var_os("CARGO_PKG_NAME").unwrap_or_default();
     command.args(with_stable_id(arguments, &package));
     command.args(options(&invocation));
   } else {
@@ -63,11 +73,16 @@ pub(crate) fn run(arguments: &[OsString], folder: &Path) -> Result<ExitCode> {
   let status = command.status()?;
 
   if !status.success() {
+    if let Some(file) = failure {
+      fs::write(file, "")?;
+    }
+
     return Ok(exit_code(status));
   }
 
   // A macro crate and a build script have no IR.
   let summary = Summary {
+    unit: invocation.unit(&package.to_string_lossy()),
     definitions: ir.definitions()?,
     sources: sources_of(&invocation)?,
   };

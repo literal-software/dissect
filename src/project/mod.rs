@@ -15,4 +15,4 @@ pub(crate) use files::{
 #[cfg(test)]
 pub(crate) use settings::FileRule;
 pub(crate) use settings::{Patterns, Runner, Settings};
-pub(crate) use workspace::{BuildOptions, Workspace};
+pub(crate) use workspace::{BuildOptions, Shard, Workspace};

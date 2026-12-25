@@ -3,6 +3,8 @@
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
+use crate::compile::unit;
+
 /// A call of rustc by Cargo.
 #[derive(Debug, Default, PartialEq, Eq)]
 pub(super) struct Invocation {
@@ -10,6 +12,8 @@ pub(super) struct Invocation {
   extra_filename: String,
   out_dir: PathBuf,
   is_proc_macro: bool,
+  is_program: bool,
+  has_crate_type: bool,
   links: bool,
   is_optimized: bool,
   has_debug_information: bool,
@@ -49,6 +53,11 @@ impl Invocation {
     self.links && !self.is_proc_macro && !is_build_script
   }
 
+  /// Whether the call makes a test program. Cargo gives it no type.
+  pub fn is_test_program(&self) -> bool {
+    self.links && !self.has_crate_type
+  }
+
   /// Whether LLVM optimizes the code.
   pub fn is_optimized(&self) -> bool {
     self.is_optimized
@@ -76,6 +85,15 @@ impl Invocation {
     format!("{}-{digest}", self.file_stem())
   }
 
+  /// The name of the unit in this package.
+  pub fn unit(&self, package: &str) -> String {
+    if self.has_crate_type {
+      unit::crate_of(package, &self.crate_name, self.is_program)
+    } else {
+      unit::test(&self.extra_filename)
+    }
+  }
+
   /// The file in which rustc lists the sources of the crate.
   pub fn dependency_file(&self) -> PathBuf {
     self.out_dir.join(format!("{}.d", self.file_stem()))
@@ -85,7 +103,11 @@ impl Invocation {
   fn set(&mut self, flag: &str, value: String) -> Option<()> {
     match flag {
       "--crate-name" => self.crate_name = value,
-      "--crate-type" => self.is_proc_macro |= value == "proc-macro",
+      "--crate-type" => {
+        self.has_crate_type = true;
+        self.is_proc_macro |= value == "proc-macro";
+        self.is_program |= value == "bin";
+      }
       "--emit" => self.links |= value.split(',').any(|kind| kind == "link"),
       "--out-dir" => self.out_dir = value.into(),
       "-C" => self.set_codegen(&value),

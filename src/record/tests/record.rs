@@ -13,6 +13,7 @@ fn index() -> Index {
   let definitions = ["f", "g", "h"].map(definition).to_vec();
   let summary = Summary {
     definitions,
+    unit: String::new(),
     sources: Vec::new(),
   };
   Index::new(vec![summary], &Dependencies::default())
@@ -35,6 +36,8 @@ fn updated(record: &mut Record, known: &[&str], traces: Vec<Trace>) {
     environment: &Environment::default(),
     index: &index,
     files: &files,
+    dependencies: Digest::of(""),
+    compiled: &sources,
     sources: &sources,
     named: &Named::default(),
     settings: &settings,

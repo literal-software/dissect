@@ -1,6 +1,7 @@
 //! Builds the tests and joins the summaries of all crates.
 
 mod cargo;
+mod libraries;
 mod marks;
 mod native;
 mod program;
@@ -12,9 +13,10 @@ use std::collections::HashSet;
 
 use anyhow::Result;
 
+pub(crate) use libraries::build_libraries;
 pub(crate) use program::Program;
 pub(crate) use prune::prune;
-pub(crate) use reuse::restore_times;
+pub(crate) use reuse::{restore_library_times, restore_times};
 pub(crate) use setup::instrument;
 
 use super::summaries;
@@ -22,7 +24,7 @@ use crate::fingerprint::Index;
 use crate::project::{
   BuildOptions, Dependencies, Environment, Workspace, add_declared,
 };
-use cargo::compile;
+use cargo::{Units, compile};
 use marks::Marks;
 use reuse::remember;
 use setup::prepare;
@@ -33,6 +35,8 @@ pub(crate) struct Build {
   pub programs: Vec<Program>,
   /// The compiled functions.
   pub index: Index,
+  /// The files that the compiler read for this build.
+  pub compiled: HashSet<String>,
   /// The source files of the workspace crates, with the modules and the
   /// packages that this build leaves out.
   pub sources: HashSet<String>,
@@ -53,16 +57,23 @@ pub(crate) fn build(
 ) -> Result<Build> {
   prepare(workspace, environment, dependencies)?;
 
-  let output = remember(workspace, || compile(workspace, options))?;
+  let output = remember(workspace, &workspace.contents_file(), || {
+    compile(workspace, options, Units::Tests)
+  })?;
   let mut summaries = summaries::read_all(&workspace.summary_folder())?;
 
-  // The index needs only the definitions. A package that this build leaves
-  // out has source files too.
-  let mut sources = summaries
+  // The folder also has the programs of other shards.
+  summaries.retain(|it| output.units.contains(&it.unit));
+
+  // The index needs only the definitions.
+  let compiled: HashSet<_> = summaries
     .iter_mut()
     .flat_map(|it| it.sources.drain(..))
-    .chain(workspace.targets())
     .collect();
+
+  // A package that this build leaves out has source files too.
+  let mut sources = compiled.clone();
+  sources.extend(workspace.targets());
   add_declared(&mut sources, &workspace.root);
   summaries.push(output.native_code);
 
@@ -74,6 +85,7 @@ pub(crate) fn build(
   Ok(Build {
     programs: output.programs,
     index,
+    compiled,
     sources,
     crates: output.crates,
   })

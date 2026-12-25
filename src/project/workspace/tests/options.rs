@@ -41,3 +41,16 @@ fn a_build_with_function_names_uses_the_same_record() {
   };
   assert_eq!(named.folder(), "default");
 }
+
+#[test]
+fn a_build_of_some_programs_uses_the_same_folder() {
+  let some = BuildOptions {
+    lib: true,
+    test: vec!["api".to_owned()],
+    ..with_package("a")
+  };
+
+  assert_eq!(some.programs(), [vec!["--lib"], vec!["--test", "api"]]);
+  assert_eq!(some.for_cargo(), with_package("a").for_cargo());
+  assert_eq!(some.folder(), with_package("a").folder());
+}

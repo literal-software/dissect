@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use anyhow::Result;
+use anyhow::{Result, ensure};
 use cargo_metadata::{Metadata, Package, Target, TargetKind};
 
 use super::BuildOptions;
@@ -23,12 +23,14 @@ pub(super) struct Group {
 ///
 /// # Errors
 ///
-/// Returns an error when the name of a package is not a valid pattern.
+/// Returns an error when the name of a package is not a valid pattern, or
+/// when the packages do not have a program that the options name.
 pub(super) fn groups(
   metadata: &Metadata,
   options: &BuildOptions,
 ) -> Result<Vec<Group>> {
   let mut groups: BTreeMap<Vec<String>, u64> = BTreeMap::new();
+  let programs = options.programs();
 
   for package in packages(metadata, options)? {
     let targets = package.targets.iter().filter(|it| it.test);
@@ -40,9 +42,18 @@ pub(super) fn groups(
     }
   }
 
+  // Cargo compiles every program when it gets no name.
+  for program in &programs {
+    let is_known = groups.contains_key(program);
+    ensure!(is_known, "no package has {}", program.join(" "));
+  }
+
   let groups = groups.into_iter();
+  let is_chosen =
+    |it: &Vec<String>| programs.is_empty() || programs.contains(it);
   Ok(
     groups
+      .filter(|(flags, _)| is_chosen(flags))
       .map(|(flags, effort)| Group { flags, effort })
       .collect(),
   )

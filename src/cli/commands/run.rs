@@ -1,9 +1,11 @@
 //! `cargo dissect run` and `cargo dissect record`.
 
+use std::path::Path;
 use std::process::ExitCode;
 
 use anyhow::Result;
 
+use super::overview::show;
 use crate::cli::arguments::{RecordOptions, RunOptions};
 use crate::cli::state::{Analysis, Project};
 use crate::process::exit_code;
@@ -15,12 +17,14 @@ pub(in crate::cli) fn run(options: &RunOptions) -> Result<ExitCode> {
   let project = Project::open(&options.common)?;
 
   if project.is_settled() {
-    println!("{}", up_to_date(project.record.len()));
+    let text = up_to_date(project.record.len()) + "\n";
+    show(&text, &text, options.summary.as_deref())?;
     return Ok(ExitCode::SUCCESS);
   }
 
   let analysis = project.analyze()?;
   let selection = analysis.select();
+  overview(&analysis, &selection, options.summary.as_deref())?;
   execute(analysis, &selection, &options.arguments, !options.no_record)
 }
 
@@ -28,7 +32,17 @@ pub(in crate::cli) fn run(options: &RunOptions) -> Result<ExitCode> {
 pub(in crate::cli) fn record(options: &RecordOptions) -> Result<ExitCode> {
   let analysis = Project::open(&options.common)?.analyze()?;
   let selection = Selection::everything(&analysis.tests.active);
+  overview(&analysis, &selection, options.summary.as_deref())?;
   execute(analysis, &selection, &options.arguments, true)
+}
+
+fn overview(
+  analysis: &Analysis,
+  selection: &Selection,
+  file: Option<&Path>,
+) -> Result<()> {
+  let summary = Summary::new(selection, analysis.words());
+  show(&summary.text(), &summary.markdown(), file)
 }
 
 fn execute(
@@ -37,8 +51,6 @@ fn execute(
   arguments: &[String],
   keep_results: bool,
 ) -> Result<ExitCode> {
-  print!("{}", Summary::new(selection, analysis.words()).text());
-
   let selected = selection.selected();
   let mut traces = Vec::new();
   let mut code = ExitCode::SUCCESS;

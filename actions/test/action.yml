@@ -1,0 +1,113 @@
+name: Run
+description: >-
+  Compiles the test programs of one machine and runs the tests that the change
+  affects
+
+inputs:
+  machine:
+    description: The number of this machine, from the matrix
+    required: true
+  libraries:
+    description: The output `libraries` of `actions/machines`
+    required: true
+  name:
+    description: The name that the plan has
+    default: default
+  options:
+    description: The options that the plan has
+    default: --workspace
+  all:
+    description: Set to `true` to run every test
+    default: "false"
+  arguments:
+    description: Options for nextest
+    default: --no-fail-fast
+  working-directory:
+    description: The folder of the Cargo workspace
+    default: .
+
+runs:
+  using: composite
+  steps:
+    - uses: taiki-e/install-action@v2
+      with:
+        tool: nextest
+
+    - uses: actions/cache/restore@v6
+      with:
+        path: |
+          ~/.cargo/registry/cache
+          ~/.cargo/registry/index
+          ~/.cargo/git/db
+        key: dissect-packages-${{ runner.os }}-${{ hashFiles('**/Cargo.lock') }}
+        restore-keys: dissect-packages-${{ runner.os }}-
+
+    - id: libraries
+      shell: bash
+      env:
+        LIBRARIES: ${{ inputs.libraries }}
+      run: |
+        # The name ends with the folder and two digests.
+        name=${LIBRARIES%-*-*}
+        {
+          echo "folder=${name##*-}"
+          echo "packages=${LIBRARIES%-*}-"
+        } >> "$GITHUB_OUTPUT"
+
+    # A newer build can have replaced this one since the plan.
+    - uses: actions/cache/restore@v6
+      with:
+        path: ${{ inputs.working-directory }}/target/dissect/${{ steps.libraries.outputs.folder }}
+        key: ${{ inputs.libraries }}
+        restore-keys: ${{ steps.libraries.outputs.packages }}
+
+    - uses: actions/download-artifact@v8
+      with:
+        name: dissect-start-${{ inputs.name }}
+        path: ${{ inputs.working-directory }}/dissect-start
+
+    - shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        MACHINE: ${{ inputs.machine }}
+        OPTIONS: ${{ inputs.options }}
+        COMMAND: ${{ inputs.all == 'true' && 'record' || 'run' }}
+        ARGUMENTS: ${{ inputs.arguments }}
+      run: |
+        # An artifact does not keep the permission to run a file.
+        chmod +x dissect-start/cargo-dissect
+        mkdir -p dissect-start/new
+        shards=$(jq -r --argjson machine "$MACHINE" \
+          '.machines[] | select(.number == $machine).shards' \
+          dissect-start/machines.json)
+        result=0
+
+        # One build of all programs keeps every processor busy. A program that
+        # does not compile shows its error again in the run of its shard.
+        # shellcheck disable=SC2086 # Both are several words.
+        dissect-start/cargo-dissect dissect compile $OPTIONS $shards || true
+
+        # A failed test must not stop the other shards.
+        for shard in $shards; do
+          echo "::group::Shard $shard"
+          # shellcheck disable=SC2086 # The options are several words.
+          dissect-start/cargo-dissect dissect "$COMMAND" $OPTIONS \
+            --shard "$shard" --records dissect-start/records \
+            --summary "$GITHUB_STEP_SUMMARY" -- $ARGUMENTS || result=1
+          echo "::endgroup::"
+
+          file=${shard/\//-of-}
+          if [ -e "dissect-start/records/$file" ]; then
+            cp "dissect-start/records/$file" dissect-start/new/
+          fi
+        done
+
+        exit "$result"
+
+    - if: ${{ !cancelled() }}
+      uses: actions/upload-artifact@v7
+      with:
+        name: dissect-new-${{ inputs.name }}-${{ inputs.machine }}
+        path: ${{ inputs.working-directory }}/dissect-start/new
+        retention-days: 1
+        overwrite: true

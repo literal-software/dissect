@@ -1,6 +1,7 @@
 //! The form in which a record is written to a file.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::path::Path;
 use std::rc::Rc;
 
 use anyhow::{Context, Result, ensure};
@@ -9,9 +10,10 @@ use serde::{Deserialize, Serialize};
 use super::{Entry, Interner, Passed, Record, TestId, Version};
 use crate::fingerprint::Digest;
 use crate::project::{Environment, Files};
+use crate::storage;
 
 /// Raise it when the layout of this type changes.
-const FORMAT: u32 = 1;
+const FORMAT: u32 = 2;
 
 /// A record without repeated content.
 #[derive(Serialize, Deserialize)]
@@ -22,6 +24,8 @@ pub(super) struct Stored {
   silent: BTreeMap<String, Digest>,
   sources: BTreeSet<String>,
   settled: Option<Digest>,
+  compiled: Files,
+  dependencies: Option<Digest>,
   /// Each different set of files. Most tests share one.
   file_sets: Vec<Files>,
   tests: Vec<StoredEntry>,
@@ -44,6 +48,12 @@ struct StoredPassed {
 }
 
 impl Stored {
+  /// Whether this version of the program can read the file. The format is the
+  /// first value in it.
+  pub fn is_readable(path: &Path) -> Result<bool> {
+    Ok(storage::read::<u32>(path)? == FORMAT)
+  }
+
   /// Drops the versions that no entry uses and numbers the rest again.
   pub fn pack(record: &Record) -> Self {
     let mut versions = Interner::default();
@@ -80,6 +90,8 @@ impl Stored {
       silent: record.silent.clone(),
       sources: record.sources.iter().cloned().collect(),
       settled: record.settled,
+      compiled: record.compiled.clone(),
+      dependencies: record.dependencies,
       file_sets: file_sets.iter().map(|it| Files::clone(it)).collect(),
       tests,
     }
@@ -87,7 +99,6 @@ impl Stored {
 
   /// Turns the stored form into a record.
   pub fn unpack(self) -> Result<Record> {
-    ensure!(self.format == FORMAT, "the record has an unknown format");
     let versions = Interner::from(self.versions);
     let file_sets: Vec<_> = self.file_sets.into_iter().map(Rc::new).collect();
     let mut tests = BTreeMap::new();
@@ -113,6 +124,8 @@ impl Stored {
       silent: self.silent,
       sources: self.sources.into_iter().collect(),
       settled: self.settled,
+      compiled: self.compiled,
+      dependencies: self.dependencies,
       tests,
     })
   }

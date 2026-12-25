@@ -43,6 +43,11 @@ impl Digest {
 
     hasher.finish()
   }
+
+  /// The start of the text. It is long enough to tell a few builds apart.
+  pub fn short(self) -> String {
+    self.to_string()[..16].to_owned()
+  }
 }
 
 impl AsRef<[u8]> for Digest {

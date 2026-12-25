@@ -1,0 +1,69 @@
+name: Save
+description: >-
+  Saves the results of all machines for the next run, and deletes the files
+  that they replace
+
+inputs:
+  name:
+    description: The name that the plan has
+    default: default
+  working-directory:
+    description: The folder of the Cargo workspace
+    default: .
+
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      run: rm -rf dissect-start dissect-new
+
+    - uses: actions/download-artifact@v8
+      with:
+        name: dissect-start-${{ inputs.name }}
+        path: ${{ inputs.working-directory }}/dissect-start
+
+    - uses: actions/download-artifact@v8
+      with:
+        pattern: dissect-new-${{ inputs.name }}-*
+        path: ${{ inputs.working-directory }}/dissect-new
+        merge-multiple: true
+
+    # A shard that did not run keeps its record.
+    - shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      run: |
+        if [ -d dissect-new ]; then
+          cp dissect-new/* dissect-start/records/
+        fi
+
+    # GitHub finds a cache only by the same path as in `actions/machines`.
+    - uses: actions/cache/save@v6
+      with:
+        path: ${{ inputs.working-directory }}/dissect-start/records
+        key: >-
+          dissect-records-${{ runner.os }}-${{ inputs.name }}-${{ github.run_id }}-${{
+          github.run_attempt }}
+
+    # A merge of the pull request cannot read this cache. It finds the
+    # artifact by the head commit.
+    - if: github.event_name == 'pull_request'
+      uses: actions/upload-artifact@v7
+      with:
+        name: >-
+          dissect-records-${{ runner.os }}-${{ inputs.name }}-${{
+          github.event.pull_request.head.sha }}
+        path: ${{ inputs.working-directory }}/dissect-start/records
+        retention-days: 14
+        overwrite: true
+
+    - shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        CACHES: dissect-records-${{ runner.os }}-${{ inputs.name }}-
+        ARTIFACTS: >-
+          ${{ github.event_name == 'pull_request'
+          && format('dissect-records-{0}-{1}-', runner.os, inputs.name) || '' }}
+        BRANCH: ${{ github.head_ref || github.ref_name }}
+        SCRIPT: ${{ github.action_path }}/delete-replaced.sh
+      run: '"$SCRIPT"'

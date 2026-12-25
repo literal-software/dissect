@@ -15,6 +15,8 @@ folder.
 - [`profile/`](profile/): reads which functions ran
 - [`record/`](record/): what is known about each test
 - [`select/`](select/): decides which tests a change affects
+- [`forecast/`](forecast/): estimates before a build how many tests a change
+  affects
 - [`plan/`](plan/): splits a run over several machines
 - [`report/`](report/): writes the results for people and scripts
 - [`process.rs`](process.rs): exit codes of started programs

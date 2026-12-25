@@ -57,3 +57,20 @@ fn too_many_shards_are_an_error() {
 fn joined(shards: &[BTreeSet<String>]) -> BTreeSet<String> {
   shards.iter().flatten().cloned().collect()
 }
+
+#[test]
+fn an_option_names_the_test_programs() {
+  let project = Project::new();
+  let all = project.selected_by(&["--workspace"]);
+  let cart = project.selected_by(&["--workspace", "--test", "cart"]);
+  assert!(!cart.is_empty() && cart.is_subset(&all));
+  assert!(cart.iter().all(|it| it.starts_with("cart ")), "{cart:?}");
+
+  // One shard has the same programs.
+  let shard = ["--workspace", "--test", "cart", "--shard", "1/1"];
+  assert_eq!(project.selected_by(&shard), cart);
+
+  let output = project.dissect(&["status", "--workspace", "--test", "none"]);
+  let errors = String::from_utf8(output.stderr).unwrap();
+  assert!(errors.contains("no package has --test none"), "{errors}");
+}

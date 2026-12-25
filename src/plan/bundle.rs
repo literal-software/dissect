@@ -24,6 +24,10 @@ pub(crate) struct Bundle {
   pub index: Index,
   /// The files of the project.
   pub files: Files,
+  /// The packages from outside the workspace.
+  pub dependencies: Digest,
+  /// The files that the compiler read for this build.
+  pub compiled: HashSet<String>,
   /// The source files of the workspace crates.
   pub sources: HashSet<String>,
   /// The paths that the source files name.
@@ -68,6 +72,8 @@ impl Bundle {
       environment: &self.environment,
       index: &self.index,
       files: &self.files,
+      dependencies: self.dependencies,
+      compiled: &self.compiled,
       sources: &self.sources,
       named: &self.named,
       settings: &self.settings,

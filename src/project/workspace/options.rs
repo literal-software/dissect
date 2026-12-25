@@ -22,6 +22,14 @@ pub(crate) struct BuildOptions {
   #[arg(long, value_name = "NAME", requires = "workspace")]
   pub exclude: Vec<String>,
 
+  /// Test only the libraries, and the programs of `--test`
+  #[arg(long)]
+  pub lib: bool,
+
+  /// Test only this test program, and the libraries with `--lib`
+  #[arg(id = "program", long = "test", value_name = "NAME")]
+  pub test: Vec<String>,
+
   /// Enable these features
   #[arg(short = 'F', long, value_name = "NAMES")]
   pub features: Vec<String>,
@@ -63,17 +71,22 @@ impl BuildOptions {
     self.arguments("--cargo-profile")
   }
 
-  /// A folder name for these options. Each set of options has its own build
-  /// and its own record.
-  pub(super) fn folder(&self) -> String {
-    match self.shard {
-      Some(shard) => format!("{}-{}", self.build_name(), shard.folder()),
-      None => self.build_name(),
-    }
+  /// The options of the test programs that this build has. The list is empty
+  /// when it has all of them.
+  pub(super) fn programs(&self) -> Vec<Vec<String>> {
+    let library = self.lib.then(|| vec!["--lib".to_owned()]);
+    let tests = self.test.iter();
+    let tests = tests.map(|name| vec!["--test".to_owned(), name.clone()]);
+    library.into_iter().chain(tests).collect()
   }
 
-  fn build_name(&self) -> String {
+  /// A folder name for these options. Each set of options has its own build.
+  /// The shards share it, because they compile the same libraries. So do the
+  /// options that name test programs.
+  pub(super) fn folder(&self) -> String {
     let build = Self {
+      lib: false,
+      test: Vec::new(),
       shard: None,
       locked: false,
       function_names: false,

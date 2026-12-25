@@ -30,6 +30,7 @@ impl Project {
       .collect();
     let summary = Summary {
       definitions,
+      unit: String::new(),
       sources: Vec::new(),
     };
 
@@ -48,6 +49,8 @@ impl Project {
       environment: &self.environment,
       index: &self.index,
       files: &self.files,
+      dependencies: Digest::of(""),
+      compiled: &self.sources,
       sources: &self.sources,
       named: &self.named,
       settings: &self.settings,

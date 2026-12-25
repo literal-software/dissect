@@ -9,6 +9,7 @@ Starts Cargo and collects the result.
 - [`program.rs`](program.rs): the test programs
 - [`reuse.rs`](reuse.rs): lets Cargo reuse its crates after a new checkout
 - [`prune.rs`](prune.rs): deletes dependencies that the build no longer uses
+- [`libraries.rs`](libraries.rs): compiles only what the test programs share
 - [`native.rs`](native.rs): libraries that build scripts compile, for example
   from C
 - [`tests/`](tests/): the unit tests, by the name of the tested file

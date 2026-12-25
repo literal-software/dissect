@@ -10,7 +10,8 @@
 //! 5. `execute` runs the selected tests. `profile` reads which functions
 //!    each of them ran, and the record takes that over.
 //!
-//! `plan` splits step 5 over several machines. `report` writes the
+//! `plan` splits step 5 over several machines, and `forecast` estimates before
+//! step 2 how many of them a change needs. `report` writes the
 //! results for people, and `cli` joins everything into commands.
 //!
 //! Cargo also starts this program in place of rustc, and as the runner of
@@ -20,6 +21,7 @@ mod cli;
 mod compile;
 mod execute;
 mod fingerprint;
+mod forecast;
 mod plan;
 mod process;
 mod profile;

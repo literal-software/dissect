@@ -1,0 +1,197 @@
+name: Plan
+description: >-
+  Chooses how many machines a change needs, and gives them a saved build of the
+  libraries
+
+inputs:
+  name:
+    description: A name for this set of build options, if the project has several
+    default: default
+  options:
+    description: Options for cargo dissect, such as `--workspace --all-features`
+    default: --workspace
+  tests-per-machine:
+    description: The number of affected tests for each machine
+    default: "100"
+  max-machines:
+    description: The highest number of machines
+    default: "8"
+  all:
+    description: Set to `true` to run every test
+    default: "false"
+  working-directory:
+    description: The folder of the Cargo workspace
+    default: .
+
+outputs:
+  machines:
+    description: >-
+      The numbers of the machines as a JSON list, for a matrix. It is `[]` when
+      nothing changed
+    value: ${{ steps.choose.outputs.machines }}
+  libraries:
+    description: The name of the compiled libraries, for `actions/test`
+    value: >-
+      ${{ steps.build.outcome == 'success'
+      && steps.saved.outputs.cache-primary-key
+      || steps.saved.outputs.cache-matched-key }}
+
+runs:
+  using: composite
+  steps:
+    - id: source
+      shell: bash
+      env:
+        SCRIPT: ${{ github.action_path }}/../plan/digest.sh
+      run: echo "digest=$("$SCRIPT")" >> "$GITHUB_OUTPUT"
+
+    - id: program
+      uses: actions/cache@v6
+      with:
+        path: ${{ runner.temp }}/dissect
+        key: >-
+          dissect-program-${{ runner.os }}-${{ runner.arch }}-${{
+          steps.source.outputs.digest }}
+
+    - if: steps.program.outputs.cache-hit != 'true'
+      shell: bash
+      env:
+        SCRIPT: ${{ github.action_path }}/../plan/install.sh
+        ROOT: ${{ runner.temp }}/dissect
+        CARGO_TARGET_DIR: ${{ runner.temp }}/dissect-build
+      run: '"$SCRIPT" "$ROOT"'
+
+    - id: packages
+      uses: actions/cache/restore@v6
+      with:
+        path: |
+          ~/.cargo/registry/cache
+          ~/.cargo/registry/index
+          ~/.cargo/git/db
+        key: dissect-packages-${{ runner.os }}-${{ hashFiles('**/Cargo.lock') }}
+        restore-keys: dissect-packages-${{ runner.os }}-
+
+    # One job can plan several sets of options.
+    - shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      run: rm -rf dissect-start && mkdir -p dissect-start/records
+
+    - uses: actions/cache/restore@v6
+      with:
+        path: ${{ inputs.working-directory }}/dissect-start/records
+        key: dissect-records-${{ runner.os }}-${{ inputs.name }}-${{ github.run_id }}
+        restore-keys: dissect-records-${{ runner.os }}-${{ inputs.name }}-
+
+    - if: github.event_name == 'push'
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        ARTIFACT: dissect-records-${{ runner.os }}-${{ inputs.name }}
+        FOLDER: ${{ inputs.working-directory }}/dissect-start/records
+        SCRIPT: ${{ github.action_path }}/../plan/find-record.sh
+      run: >-
+        "$SCRIPT" "$GITHUB_REPOSITORY" "$GITHUB_SHA" "$ARTIFACT" "$FOLDER"
+
+    - id: choose
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        OPTIONS: ${{ inputs.options }}
+        TESTS: ${{ inputs.tests-per-machine }}
+        MACHINES: ${{ inputs.max-machines }}
+        ALL: ${{ inputs.all == 'true' && '--all' || '' }}
+        PROGRAM: ${{ runner.temp }}/dissect/bin/cargo-dissect
+      run: |
+        # The folder has no file that a test reads.
+        echo 'Signature: 8a477f597d28d172789f06886806bc55' \
+          > dissect-start/CACHEDIR.TAG
+        cp "$PROGRAM" dissect-start/
+
+        # shellcheck disable=SC2086 # The options are several words.
+        "$PROGRAM" dissect machines $OPTIONS $ALL \
+          --tests-per-machine "$TESTS" --max-machines "$MACHINES" \
+          --records dissect-start/records --out dissect-start/machines.json |
+          tee -a "$GITHUB_STEP_SUMMARY"
+
+        {
+          echo "machines=$(jq -c '[.machines[].number]' dissect-start/machines.json)"
+          libraries=$(jq -r .libraries dissect-start/machines.json)
+          echo "libraries=$libraries"
+          echo "packages=${libraries%-*}"
+          echo "folder=${libraries%%-*}"
+        } >> "$GITHUB_OUTPUT"
+
+    - if: steps.choose.outputs.machines != '[]'
+      uses: actions/upload-artifact@v7
+      with:
+        name: dissect-start-${{ inputs.name }}
+        path: ${{ inputs.working-directory }}/dissect-start
+        # Only the other jobs of this run read it.
+        retention-days: 1
+        overwrite: true
+
+    # The machines take the newest build with the same outside packages, and
+    # compile the crates that changed since then.
+    - if: steps.choose.outputs.machines != '[]' || github.event_name == 'push'
+      id: saved
+      uses: actions/cache/restore@v6
+      with:
+        path: ${{ inputs.working-directory }}/target/dissect/${{ steps.choose.outputs.folder }}
+        key: >-
+          dissect-libraries-${{ runner.os }}-${{ runner.arch }}-${{
+          steps.choose.outputs.libraries }}
+        restore-keys: >-
+          dissect-libraries-${{ runner.os }}-${{ runner.arch }}-${{
+          steps.choose.outputs.packages }}-
+        lookup-only: true
+
+    # Without such a build, this job makes one. A push also makes one after
+    # each change of a library, because the next pull requests start with it.
+    - if: >-
+        steps.saved.outcome == 'success'
+        && steps.saved.outputs.cache-hit != 'true'
+        && (github.event_name == 'push'
+        || steps.saved.outputs.cache-matched-key == '')
+      id: older
+      uses: actions/cache/restore@v6
+      with:
+        path: ${{ inputs.working-directory }}/target/dissect/${{ steps.choose.outputs.folder }}
+        key: ${{ steps.saved.outputs.cache-primary-key }}
+        restore-keys: |
+          dissect-libraries-${{ runner.os }}-${{ runner.arch }}-${{ steps.choose.outputs.packages }}-
+          dissect-libraries-${{ runner.os }}-${{ runner.arch }}-${{ steps.choose.outputs.folder }}-
+
+    - if: steps.older.outcome == 'success'
+      id: build
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        OPTIONS: ${{ inputs.options }}
+      run: |
+        # The path of the program is a part of the build, so it must be the
+        # same as in `actions/test`.
+        # shellcheck disable=SC2086 # The options are several words.
+        dissect-start/cargo-dissect dissect libraries $OPTIONS
+
+    - if: steps.build.outcome == 'success'
+      uses: actions/cache/save@v6
+      with:
+        path: ${{ inputs.working-directory }}/target/dissect/${{ steps.choose.outputs.folder }}
+        key: ${{ steps.saved.outputs.cache-primary-key }}
+
+    - if: steps.build.outcome == 'success'
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        CACHES: dissect-libraries-${{ runner.os }}-${{ runner.arch }}-${{ steps.choose.outputs.folder }}-
+        SCRIPT: ${{ github.action_path }}/../save/delete-replaced.sh
+      run: '"$SCRIPT"'
+
+    - if: steps.packages.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v6
+      with:
+        path: |
+          ~/.cargo/registry/cache
+          ~/.cargo/registry/index
+          ~/.cargo/git/db
+        key: ${{ steps.packages.outputs.cache-primary-key }}

@@ -1,12 +1,11 @@
 //! `cargo dissect plan`.
 
-use std::fs::OpenOptions;
-use std::io::Write;
 use std::process::ExitCode;
 
-use anyhow::{Context, Result, ensure};
+use anyhow::{Result, ensure};
 
 use crate::cli::arguments::PlanOptions;
+use crate::cli::commands::overview::show;
 use crate::cli::state::{Analysis, Project};
 use crate::compile::{prune, restore_times};
 use crate::execute::archive;
@@ -43,7 +42,11 @@ pub(in crate::cli) fn plan(options: &PlanOptions) -> Result<ExitCode> {
 
   // Show the selection before the slower steps.
   let summary = Summary::new(&selection, analysis.words());
-  report(&summary.text(), &summary.markdown(), options)?;
+  show(
+    &summary.text(),
+    &summary.markdown(),
+    options.summary.as_deref(),
+  )?;
   let chunks = chunks(&analysis, &selection, options);
 
   // Pack the compiled tests for the other machines.
@@ -71,25 +74,9 @@ pub(in crate::cli) fn plan(options: &PlanOptions) -> Result<ExitCode> {
 /// Writes a plan without tests.
 fn write_settled(tests: usize, options: &PlanOptions) -> Result<ExitCode> {
   let text = up_to_date(tests) + "\n";
-  report(&text, &text, options)?;
+  show(&text, &text, options.summary.as_deref())?;
   Plan::UpToDate(tests).write(&options.out)?;
   Ok(ExitCode::SUCCESS)
-}
-
-/// Prints the overview, and adds it to the summary file.
-fn report(text: &str, markdown: &str, options: &PlanOptions) -> Result<()> {
-  print!("{text}");
-
-  if let Some(path) = &options.summary {
-    let mut file = OpenOptions::new()
-      .create(true)
-      .append(true)
-      .open(path)
-      .with_context(|| format!("cannot write {}", path.display()))?;
-    file.write_all(markdown.as_bytes())?;
-  }
-
-  Ok(())
 }
 
 /// Divides the selected tests within the limits of the options.

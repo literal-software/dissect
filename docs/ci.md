@@ -138,112 +138,135 @@ the job of `merge` when `plan` did all the work:
     if: ${{ !cancelled() && needs.plan.outputs.finished != 'true' }}
 ```
 
-### Compile on several machines
+### Large workspaces: compile on several machines
 
-When the job of `plan` takes too long because of the compiler, divide the test
-programs over several machines. Each machine is a job with a `shard`:
+When one machine compiles the tests for too long, use `machines`, `test` and
+`save` in place of the three actions above:
 
 ```yaml
+permissions:
+  contents: read
+  actions: read
+  pull-requests: read
+
+env:
+  # Both jobs must compile with the same settings.
+  CARGO_PROFILE_DEV_DEBUG: "false"
+
 jobs:
-  tests:
+  plan:
+    name: Plan
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: write
+      pull-requests: read
+    outputs:
+      machines: ${{ steps.plan.outputs.machines }}
+      libraries: ${{ steps.plan.outputs.libraries }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: plan
+        uses: literal-software/dissect/actions/machines@v0
+        with:
+          options: --workspace
+
+  test:
     name: Test
+    needs: plan
+    if: needs.plan.outputs.machines != '[]'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        machine: ${{ fromJSON(needs.plan.outputs.machines) }}
     steps:
       - uses: actions/checkout@v7
       # Start a database or set the keys here.
-      - uses: literal-software/dissect/actions/plan@v0
+      - uses: literal-software/dissect/actions/test@v0
         with:
           options: --workspace
-          shard: ${{ matrix.shard }}/${{ strategy.job-total }}
-```
+          machine: ${{ matrix.machine }}
+          libraries: ${{ needs.plan.outputs.libraries }}
 
-Each job compiles its programs, runs those of its tests that the change affects
-and saves its own results. No job of `run` or `merge` is necessary.
-
-- **Machine time:** each job compiles the libraries that its programs use, so
-  all jobs together take longer than one. Use the fewest machines that are fast
-  enough.
-- **Cache:** each job keeps a build folder of its own.
-- **Balance:** the size of the source files decides which machine gets a
-  program, so that the machines have about the same work.
-- **Another number of machines:** programs move to other machines, which have
-  no record of them. Their tests run once more.
-- **`required-features`:** Cargo reports an error when a test program needs a
-  feature that the options do not enable.
-- **Programs of other packages:** a job compiles only the programs of the
-  packages whose tests in `tests/` it has. A test that starts a program of
-  another package does not find it.
-
-### Choose the machines and skip what already passed
-
-A small job in front of the others chooses the number of machines. It also
-leaves out those that already passed on the same files:
-
-```yaml
-jobs:
-  check:
-    name: Check
+  save:
+    name: Save
+    needs: [plan, test]
+    if: >-
+      ${{ !cancelled() && needs.plan.result == 'success'
+      && needs.plan.outputs.machines != '[]' }}
     runs-on: ubuntu-latest
-    outputs:
-      shards: ${{ steps.check.outputs.shards }}
-      key: ${{ steps.check.outputs.key }}
+    permissions:
+      contents: read
+      actions: write
     steps:
       - uses: actions/checkout@v7
+      - uses: literal-software/dissect/actions/save@v0
+```
+
+- **`machines`** chooses the number of machines before anything is compiled. It
+  also finds the last saved build of all that the test programs share: the
+  packages from outside the workspace, its libraries and its programs. It
+  compiles this build when none exists for the same outside packages.
+- **`test`** takes this build. It compiles the crates that changed since then
+  and its share of the test programs, and runs the affected tests.
+- **`save`** joins the results of all machines for the next run.
+
+Run this workflow also on each push to `main`. When a library changed,
+`machines` then saves a new build, also without an affected test. The next pull
+requests start with it.
+
+`machines` starts one machine for each 100 affected tests, and at most 8.
+`tests-per-machine` and `max-machines` change this. When nothing changed, no
+machine starts.
+
+The number is an estimate, because the exact selection needs the compiled code.
+A test counts when it ran a function from a changed file. Each machine then
+selects its tests exactly. An update of a dependency counts every test.
+
+The test programs are divided into `max-machines` shards, and each machine gets
+one or more of them. The division stays the same when the number of machines
+changes, so every shard finds its results. Another value of `max-machines` runs
+the tests once more.
+
+A machine compiles only the programs of its shards. A test that starts a
+program of another package does not find it, unless a test of that package is in
+the same shard.
+
+The two jobs need the same compiler and the same `CARGO_PROFILE_*` and
+`RUSTFLAGS` variables. Otherwise the results of earlier runs do not count.
+
+A set of options can name its test programs, as in
+`-p api --lib --test routes`. No other program of the packages is then
+compiled.
+
+### Skip what already passed
+
+`check` finds an earlier run that passed on the same files in the last 14 days,
+on any branch. Use it as a step before `plan` or `machines`, as the
+[ready-made workflow](../.github/workflows/test.yml) does, and `passed` as the
+last step:
+
+```yaml
       - id: check
         uses: literal-software/dissect/actions/check@v0
         with:
           ignore: |
             docs/**
-
-  tests:
-    name: Test
-    needs: check
-    if: needs.check.outputs.shards != '[]'
-    runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: ${{ fromJSON(needs.check.outputs.shards) }}
-    steps:
-      - uses: actions/checkout@v7
-      - uses: literal-software/dissect/actions/plan@v0
-        with:
-          options: --workspace
-          shard: ${{ matrix.shard }}
-      - uses: literal-software/dissect/actions/passed@v0
-        with:
-          key: ${{ needs.check.outputs.key }}
-          shard: ${{ matrix.shard }}
+      - if: steps.check.outputs.shards != '[]'
+        id: plan
+        uses: literal-software/dissect/actions/machines@v0
 ```
 
-- **Number of machines:** one for each 100 tests of the project, and at most 8.
-  `tests-per-shard` and `max-shards` change this, and `shards: 3` sets a fixed
-  number. There are never more machines than test programs.
-- **All tests count:** the number is chosen before anything is compiled, so it
-  does not depend on the change. A number that changed with each pull request
-  would also move the programs to machines without a build and a record of them.
-- **Same files:** the check compares all files of the commit, except those of
-  `ignore`. A shard is skipped when it passed on the same files in the last 14
-  days, on any branch. After a failure, only the shards that failed start again.
-- **Turn it off:** `skip-tested: false` on `check` starts every shard. An
-  expression turns it off for some runs only, for example for a pull request
-  with a label:
-  `skip-tested: ${{ !contains(github.event.pull_request.labels.*.name, 'no-skip') }}`.
-- **Run again:** the button "Re-run all jobs" of GitHub starts every shard too,
-  because GitHub hides the notes of the run that it repeats.
+- **Turn it off:** `skip-tested: false` starts the tests every time.
 - **`name`:** two jobs that test the same files with other options need two
   names. Otherwise the check takes one for the other.
 - **`ignore`:** name only files that no build and no test reads. A file in
   `include_str!` is part of a build.
-- **Pull requests only:** each other event starts every shard. The main branch
-  then takes over the records of the pull request and runs none of its tests
-  again.
-- **One machine:** no job in front is necessary. Use `check` as a step before
-  `plan`, as the ready-made workflow does.
+- **Pull requests only:** each other event runs the plan. The main branch then
+  takes over the results of the pull request.
+- **Run again:** the button "Re-run all jobs" of GitHub tests again, because
+  GitHub hides the notes of the run that it repeats.
 
 It needs the permission `actions: read`.
 
@@ -290,6 +313,19 @@ permissions:
 Without them, or for a pull request from a fork, the record comes from the
 cache of `main`.
 
+## How long GitHub keeps the files
+
+| File | Time |
+| --- | --- |
+| The compiled tests and the results that go from job to job | 1 day |
+| The results of a pull request, and the notes of `check` | 14 days |
+| Caches | Until GitHub needs the space, or 7 days without use |
+
+GitHub cannot write into the file of an earlier run. So `machines` stores a new
+build and `save` stores new results. Each one then deletes the files that it
+replaces on the same branch. This needs the permission `actions: write` in these
+two jobs only. Without it, the files stay until they expire.
+
 ## How a run is split
 
 `plan` adds up the recorded time of the selected tests and makes one part for
@@ -305,7 +341,7 @@ together = [["my-crate::api accounts::*"]]
 
 ## Other CI systems
 
-The actions call these commands:
+The first three actions call these commands:
 
 ```bash
 cargo dissect plan --target-time 2m --max-jobs 8 --out dissect-plan
@@ -318,3 +354,20 @@ cargo dissect merge --plan dissect-plan
 2. Run one part on each machine. It writes `dissect-plan/results-<number>`.
 3. Copy the results into `dissect-plan` on the last machine and merge them.
 4. Keep the record between runs. `--record-file` sets its place.
+
+For several machines that compile, the commands are these:
+
+```bash
+cargo dissect machines --max-machines 8 --records records --out machines.json
+cargo dissect libraries
+cargo dissect compile 1/8 4/8
+cargo dissect run --shard 1/8 --records records
+```
+
+1. Run `machines` on the first machine. `machines.json` lists the shards of each
+   machine.
+2. Run `libraries`, and copy `target/dissect`, `records` and the program to the
+   others. The project and the program need the same path on each machine. Keep
+   `target/dissect` for the next run.
+3. Run `compile` with all shards of a machine, and then `run` for each of them.
+4. Copy the changed files in `records` back, and keep the folder between runs.
