@@ -195,6 +195,8 @@ runs:
       with:
         name: dissect-plan-${{ steps.name.outputs.name }}
         path: ${{ inputs.working-directory }}/dissect-plan
+        # Only the other jobs of this run read it.
+        retention-days: 1
         compression-level: 0
         overwrite: true
 
@@ -207,7 +209,7 @@ runs:
       shell: bash
       working-directory: ${{ inputs.working-directory }}
       run: |
-        new=$(find target/dissect -name contents -newer target/dissect/restored)
+        new=$(find target/dissect -name 'contents*' -newer target/dissect/restored)
         echo "new=${new:+true}" >> "$GITHUB_OUTPUT"
 
     - if: steps.built.outputs.new == 'true'
