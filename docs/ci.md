@@ -151,7 +151,19 @@ env:
   CARGO_PROFILE_DEV_DEBUG: "false"
 
 jobs:
+  tested:
+    runs-on: ubuntu-latest
+    outputs:
+      untested: ${{ steps.check.outputs.shards != '[]' }}
+      key: ${{ steps.check.outputs.key }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: check
+        uses: literal-software/dissect/actions/check@v0
+
   plan:
+    needs: tested
+    if: needs.tested.outputs.untested == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -166,6 +178,11 @@ jobs:
         uses: literal-software/dissect/actions/machines@v0
         with:
           options: --workspace
+      # No machine starts, so the tests pass on these files.
+      - if: steps.plan.outputs.machines == '[]'
+        uses: literal-software/dissect/actions/passed@v0
+        with:
+          key: ${{ needs.tested.outputs.key }}
 
   test:
     needs: plan
@@ -185,10 +202,11 @@ jobs:
           libraries: ${{ needs.plan.outputs.libraries }}
 
   save:
-    needs: [plan, test]
+    needs: [tested, plan, test]
     if: >-
-      ${{ !cancelled() && needs.plan.result == 'success'
-      && (needs.plan.outputs.machines != '[]' || github.event_name == 'push') }}
+      ${{ !cancelled() && needs.tested.result == 'success'
+      && (needs.plan.result == 'success' && needs.plan.outputs.machines != '[]'
+      || needs.plan.result != 'failure' && github.event_name == 'push') }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -199,8 +217,14 @@ jobs:
       - uses: literal-software/dissect/actions/save@v0
         with:
           machines: ${{ needs.plan.outputs.machines }}
+      - if: needs.test.result == 'success'
+        uses: literal-software/dissect/actions/passed@v0
+        with:
+          key: ${{ needs.tested.outputs.key }}
 ```
 
+- **`check`** runs before all other jobs. When the tests passed on the same
+  files before, no other job starts a test. `skip-tested: false` turns it off.
 - **`machines`** chooses the number of machines before anything is compiled. It
   also finds the last saved build of all that the test programs share: the
   packages from outside the workspace, its libraries and its programs. It
@@ -245,9 +269,8 @@ compiled.
 ### Skip what already passed
 
 `check` finds an earlier run that passed on the same files in the last 14 days,
-on any branch. Use it as a step before `plan` or `machines`, as the
-[ready-made workflow](../.github/workflows/test.yml) does, and `passed` as the
-last step:
+on any branch. `passed` leaves the note for it, as the example above shows. The
+[ready-made workflow](../.github/workflows/test.yml) has both.
 
 ```yaml
       - id: check
@@ -255,9 +278,6 @@ last step:
         with:
           ignore: |
             docs/**
-      - if: steps.check.outputs.shards != '[]'
-        id: plan
-        uses: literal-software/dissect/actions/machines@v0
 ```
 
 - **Turn it off:** `skip-tested: false` starts the tests every time.
