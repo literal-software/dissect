@@ -63,16 +63,9 @@ impl BuildOptions {
     self.arguments("--cargo-profile")
   }
 
-  /// A folder name for these options. Each set of options has its own build
-  /// and its own record.
+  /// A folder name for these options. Each set of options has its own build.
+  /// The shards share it, because they compile the same libraries.
   pub(super) fn folder(&self) -> String {
-    match self.shard {
-      Some(shard) => format!("{}-{}", self.build_name(), shard.folder()),
-      None => self.build_name(),
-    }
-  }
-
-  fn build_name(&self) -> String {
     let build = Self {
       shard: None,
       locked: false,

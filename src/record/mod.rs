@@ -39,19 +39,24 @@ pub(crate) struct Record {
   pub silent: BTreeMap<String, Digest>,
   /// The source files of the last build.
   pub sources: HashSet<String>,
+  /// The files that the compiler read for the last build.
+  pub compiled: Files,
+  /// The packages from outside the workspace at the last run.
+  pub dependencies: Option<Digest>,
   /// The digest of the project when every test had passed.
   pub settled: Option<Digest>,
   tests: BTreeMap<TestId, Entry>,
 }
 
 impl Record {
-  /// Reads a record. A missing file gives an empty record.
+  /// Reads a record. A missing file and one of another version of this
+  /// program give an empty record.
   ///
   /// # Errors
   ///
   /// Returns an error when the file is damaged.
   pub fn read(path: &Path) -> Result<Self> {
-    if !path.exists() {
+    if !path.exists() || !Stored::is_readable(path)? {
       return Ok(Self::default());
     }
 
@@ -70,6 +75,17 @@ impl Record {
   /// The entry of a test.
   pub fn entry(&self, test: &TestId) -> Option<&Entry> {
     self.tests.get(test)
+  }
+
+  /// Every test with its entry.
+  pub fn entries(&self) -> impl Iterator<Item = (&TestId, &Entry)> {
+    self.tests.iter()
+  }
+
+  /// Sets the entry of a test.
+  #[cfg(test)]
+  pub fn insert(&mut self, test: TestId, entry: Entry) {
+    self.tests.insert(test, entry);
   }
 
   /// The number of tests with an entry.
@@ -108,6 +124,8 @@ impl Record {
     self.tests.retain(|test, _| known.contains(test));
     self.silent.clone_from(snapshot.index.silent());
     self.sources.clone_from(snapshot.sources);
+    self.compiled = snapshot.files.only(|it| snapshot.compiled.contains(it));
+    self.dependencies = Some(snapshot.dependencies);
     self.settled = None;
   }
 

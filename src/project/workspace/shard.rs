@@ -43,8 +43,13 @@ impl Shard {
     shards.into_iter().nth(position).context("no such shard")
   }
 
-  /// The name of a folder for this machine.
-  pub(super) fn folder(self) -> String {
+  /// Every shard of a run.
+  pub fn all(total: usize) -> impl Iterator<Item = Self> {
+    (1..=total).map(move |number| Self { number, total })
+  }
+
+  /// A file name for this shard.
+  pub fn file_name(self) -> String {
     format!("{}-of-{}", self.number, self.total)
   }
 }

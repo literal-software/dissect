@@ -5,6 +5,7 @@ use anyhow::Result;
 use super::Project;
 use crate::compile::Build;
 use crate::execute::Tests;
+use crate::fingerprint::Digest;
 use crate::plan::{Bundle, Chunk};
 use crate::project::{Files, Named};
 use crate::record::{Snapshot, Trace};
@@ -29,6 +30,8 @@ impl Analysis {
       environment: &self.project.environment,
       index: &self.build.index,
       files: &self.relevant,
+      dependencies: self.project.dependencies.digest(),
+      compiled: &self.build.compiled,
       sources: &self.build.sources,
       named: &self.named,
       settings: &self.project.workspace.settings,
@@ -52,7 +55,9 @@ impl Analysis {
   /// Packs the state for other machines.
   pub fn into_bundle(self, chunks: Vec<Chunk>) -> Bundle {
     Bundle {
-      state: self.project.digest(&self.relevant),
+      state: self.state(),
+      dependencies: self.project.dependencies.digest(),
+      compiled: self.build.compiled,
       options: self.project.common.build,
       environment: self.project.environment,
       index: self.build.index,
@@ -67,6 +72,15 @@ impl Analysis {
     }
   }
 
+  /// One digest for everything that the results depend on.
+  fn state(&self) -> Digest {
+    let (sources, compiled) = (&self.build.sources, &self.build.compiled);
+    let settings = &self.project.workspace.settings;
+    let is_compiled = |path: &str| compiled.contains(path);
+    let files = self.relevant.of_build(settings, sources, is_compiled);
+    self.project.digest(&files)
+  }
+
   /// Takes over the results of a run and writes the record.
   pub fn update(&mut self, traces: Vec<Trace>) -> Result<()> {
     let mut record = std::mem::take(&mut self.project.record);
@@ -74,7 +88,7 @@ impl Analysis {
     self.project.record = record;
 
     if self.select().selected().is_empty() {
-      self.project.record.settled = Some(self.project.digest(&self.relevant));
+      self.project.record.settled = Some(self.state());
     }
 
     self.project.record.write(&self.project.record_file)

@@ -2,7 +2,7 @@
 
 use std::collections::HashSet;
 
-use crate::fingerprint::Index;
+use crate::fingerprint::{Digest, Index};
 use crate::project::{Environment, Files, Named, Readable, Settings};
 
 /// The state of the project that a run belongs to.
@@ -14,6 +14,10 @@ pub(crate) struct Snapshot<'a> {
   pub index: &'a Index,
   /// The files of the project.
   pub files: &'a Files,
+  /// The packages from outside the workspace.
+  pub dependencies: Digest,
+  /// The files that the compiler read for this build.
+  pub compiled: &'a HashSet<String>,
   /// The source files of the workspace crates.
   pub sources: &'a HashSet<String>,
   /// The paths that the source files name.

@@ -5,12 +5,13 @@ use std::io::{BufRead, BufReader};
 use std::process::{Command, Stdio};
 
 use anyhow::{Context, Result, ensure};
-use cargo_metadata::{Message, PackageId};
+use cargo_metadata::{Artifact, CrateType, Message, PackageId};
 
 use super::native::native_library;
 use super::program::Program;
 use super::prune::identities;
 use super::setup::instrument;
+use crate::compile::unit;
 use crate::fingerprint::Summary;
 use crate::project::{BuildOptions, Workspace};
 
@@ -20,6 +21,8 @@ pub(super) struct Output {
   pub programs: Vec<Program>,
   /// The libraries that build scripts compiled.
   pub native_code: Summary,
+  /// The names of the workspace crates, test programs among them.
+  pub units: HashSet<String>,
   /// The identities of the crates in this build.
   pub crates: HashSet<String>,
 }
@@ -57,6 +60,7 @@ fn read_messages(workspace: &Workspace, input: impl BufRead) -> Result<Output> {
     .collect();
   let mut programs = Vec::new();
   let mut native_code = Summary::default();
+  let mut units = HashSet::new();
   let mut crates = HashSet::new();
 
   for message in Message::parse_stream(input) {
@@ -65,10 +69,10 @@ fn read_messages(workspace: &Workspace, input: impl BufRead) -> Result<Output> {
         let paths = artifact.filenames.iter();
         crates.extend(paths.flat_map(|path| identities(path.as_str())));
 
-        let package = members.get(&artifact.package_id);
-        programs.extend(
-          package.and_then(|name| Program::from_artifact(&artifact, name)),
-        );
+        if let Some(package) = members.get(&artifact.package_id) {
+          units.extend(units_of(&artifact, package));
+          programs.extend(Program::from_artifact(&artifact, package));
+        }
       }
       Message::BuildScriptExecuted(script) => {
         crates.extend(identities(script.out_dir.as_str()));
@@ -84,6 +88,22 @@ fn read_messages(workspace: &Workspace, input: impl BufRead) -> Result<Output> {
   Ok(Output {
     programs,
     native_code,
+    units,
     crates,
   })
+}
+
+/// The names that the wrapper gives the unit of this artifact.
+fn units_of(artifact: &Artifact, package: &str) -> Vec<String> {
+  let target = &artifact.target;
+
+  if artifact.profile.test {
+    let path = artifact.executable.iter();
+    let names = path.flat_map(|it| identities(it.as_str()));
+    return names.map(|it| unit::test(&it)).collect();
+  }
+
+  let mut types = target.crate_types.iter();
+  let is_program = types.any(|it| *it == CrateType::Bin);
+  vec![unit::crate_of(package, &target.name, is_program)]
 }

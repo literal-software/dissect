@@ -29,6 +29,10 @@ pub(crate) const SUMMARY_FOLDER: &str = "CARGO_DISSECT_SUMMARIES";
 /// functions.
 pub(crate) const FUNCTION_NAMES: &str = "CARGO_DISSECT_NAMES";
 
+/// The variable that makes the wrapper refuse every crate, so that Cargo
+/// compiles only the packages from outside the workspace.
+pub(crate) const REFUSE: &str = "CARGO_DISSECT_REFUSE";
+
 /// The folder for the summaries, when Cargo started this program.
 pub(crate) fn summary_folder() -> Option<PathBuf> {
   env::var_os(SUMMARY_FOLDER).map(PathBuf::from)
@@ -50,10 +54,14 @@ pub(crate) fn run(arguments: &[OsString], folder: &Path) -> Result<ExitCode> {
     return Ok(exit_code(command.args(arguments).status()?));
   };
 
+  if env::var_os(REFUSE).is_some() {
+    return Ok(ExitCode::FAILURE);
+  }
+
   let ir = IrFiles::new(&invocation)?;
+  let package = env::var_os("CARGO_PKG_NAME").unwrap_or_default();
 
   if invocation.makes_test_code() {
-    let package = env::var_os("CARGO_PKG_NAME").unwrap_or_default();
     command.args(with_stable_id(arguments, &package));
     command.args(options(&invocation));
   } else {
@@ -68,6 +76,7 @@ pub(crate) fn run(arguments: &[OsString], folder: &Path) -> Result<ExitCode> {
 
   // A macro crate and a build script have no IR.
   let summary = Summary {
+    unit: invocation.unit(&package.to_string_lossy()),
     definitions: ir.definitions()?,
     sources: sources_of(&invocation)?,
   };

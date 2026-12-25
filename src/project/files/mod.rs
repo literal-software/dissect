@@ -90,6 +90,24 @@ impl Files {
     self.only(is_relevant)
   }
 
+  /// Leaves out the source files that a build does not contain, such as those
+  /// of another shard. A file that a rule gives to a test stays.
+  pub fn of_build(
+    &self,
+    settings: &Settings,
+    sources: &HashSet<String>,
+    is_compiled: impl Fn(&str) -> bool,
+  ) -> Self {
+    self.only(|path| {
+      !sources.contains(path) || is_compiled(path) || has_rule(settings, path)
+    })
+  }
+
+  /// Whether the file is one of them.
+  pub fn contains(&self, path: &str) -> bool {
+    self.0.contains_key(path)
+  }
+
   /// The files whose path passes the test.
   pub fn only(&self, keep: impl Fn(&str) -> bool) -> Self {
     let kept = self.0.iter().filter(|(path, _)| keep(path));
@@ -106,6 +124,11 @@ impl Files {
     }
 
     hasher.finish()
+  }
+
+  /// The paths of all files.
+  pub fn paths(&self) -> impl Iterator<Item = &str> {
+    self.0.keys().map(String::as_str)
   }
 
   /// The paths that were added, edited or deleted.

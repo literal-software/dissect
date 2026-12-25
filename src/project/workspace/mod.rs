@@ -8,7 +8,9 @@ mod targets;
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result};
-use cargo_metadata::{CargoOpt, Metadata, MetadataCommand, Package, Resolve};
+use cargo_metadata::{
+  CargoOpt, Metadata, MetadataCommand, Package, Resolve, Target, TargetKind,
+};
 
 pub(crate) use options::BuildOptions;
 pub(crate) use shard::Shard;
@@ -25,6 +27,7 @@ pub(crate) struct Workspace {
   /// The options that make Cargo compile only the test programs of this
   /// machine. They are empty when one machine compiles all.
   pub targets: Vec<String>,
+  shard: Option<Shard>,
   metadata: Metadata,
   folder: PathBuf,
 }
@@ -57,11 +60,31 @@ impl Workspace {
     let mut workspace = Self::read(&command, options)?;
 
     if let Some(shard) = options.shard {
-      let groups = shard.pick(groups(&workspace.metadata, options)?)?;
-      workspace.targets = groups.into_iter().flat_map(|it| it.flags).collect();
+      workspace.take(shard, options)?;
     }
 
     Ok(workspace)
+  }
+
+  /// Leaves only the test programs of one shard.
+  ///
+  /// # Errors
+  ///
+  /// Returns an error when there are fewer groups of programs than shards.
+  pub fn take(&mut self, shard: Shard, options: &BuildOptions) -> Result<()> {
+    let groups = shard.pick(groups(&self.metadata, options)?)?;
+    self.targets = groups.into_iter().flat_map(|it| it.flags).collect();
+    self.shard = Some(shard);
+    Ok(())
+  }
+
+  /// The number of groups that shards can divide.
+  ///
+  /// # Errors
+  ///
+  /// Returns an error when the name of a package is not valid.
+  pub fn group_count(&self, options: &BuildOptions) -> Result<usize> {
+    Ok(groups(&self.metadata, options)?.len())
   }
 
   /// Finds the workspace without its dependencies. A machine that only runs
@@ -85,6 +108,7 @@ impl Workspace {
       root: metadata.workspace_root.clone().into(),
       settings,
       targets: Vec::new(),
+      shard: None,
       folder: folder.join(options.folder()).into(),
       metadata,
     })
@@ -102,6 +126,35 @@ impl Workspace {
     let targets = members.flat_map(|package| &package.targets);
     targets
       .map(|target| relative(&self.root, target.src_path.as_std_path()))
+      .collect()
+  }
+
+  /// What the build contains: the options of the shard, and the first source
+  /// file of each target that has no such option.
+  pub fn contents(&self) -> Vec<String> {
+    let is_divided = |target: &Target| {
+      let mut kinds = target.kind.iter();
+      kinds.any(|it| matches!(it, TargetKind::Test | TargetKind::Bench))
+    };
+    let members = self.members().into_iter();
+    let targets = members.flat_map(|package| &package.targets);
+
+    targets
+      .filter(|it| self.targets.is_empty() || !is_divided(it))
+      .map(|it| relative(&self.root, it.src_path.as_std_path()))
+      .chain(self.targets.iter().cloned())
+      .collect()
+  }
+
+  /// The first source file of each crate, with the name of the crate.
+  pub fn crates(&self) -> Vec<(String, String)> {
+    let members = self.members().into_iter();
+    let targets = members.flat_map(|package| &package.targets);
+    targets
+      .map(|target| {
+        let file = relative(&self.root, target.src_path.as_std_path());
+        (file, target.name.replace('-', "_"))
+      })
       .collect()
   }
 
@@ -168,14 +221,23 @@ impl Workspace {
     self.summary_folder().join("environment")
   }
 
-  /// The file with the content that the last build saw.
+  /// The file with the content that the last build saw. A build of another
+  /// shard leaves the programs of this one as they are.
   pub fn contents_file(&self) -> PathBuf {
-    self.folder.join("contents")
+    self.file_of_shard("contents")
   }
 
   /// The file with the record of each test.
   pub fn record_file(&self) -> PathBuf {
-    self.folder.join("record")
+    self.file_of_shard("record")
+  }
+
+  fn file_of_shard(&self, name: &str) -> PathBuf {
+    let folder = &self.folder;
+    match self.shard {
+      Some(shard) => folder.join(format!("{name}-{}", shard.file_name())),
+      None => folder.join(name),
+    }
   }
 }
 

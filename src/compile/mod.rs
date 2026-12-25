@@ -7,8 +7,9 @@
 
 mod build;
 mod summaries;
+mod unit;
 pub(crate) mod wrapper;
 
 pub(crate) use build::{
-  Build, Program, build, instrument, prune, restore_times,
+  Build, Program, build, build_dependencies, instrument, prune, restore_times,
 };

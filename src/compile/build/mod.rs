@@ -3,6 +3,7 @@
 mod cargo;
 mod marks;
 mod native;
+mod outside;
 mod program;
 mod prune;
 mod reuse;
@@ -12,6 +13,7 @@ use std::collections::HashSet;
 
 use anyhow::Result;
 
+pub(crate) use outside::build_dependencies;
 pub(crate) use program::Program;
 pub(crate) use prune::prune;
 pub(crate) use reuse::restore_times;
@@ -33,6 +35,8 @@ pub(crate) struct Build {
   pub programs: Vec<Program>,
   /// The compiled functions.
   pub index: Index,
+  /// The files that the compiler read for this build.
+  pub compiled: HashSet<String>,
   /// The source files of the workspace crates, with the modules and the
   /// packages that this build leaves out.
   pub sources: HashSet<String>,
@@ -56,13 +60,18 @@ pub(crate) fn build(
   let output = remember(workspace, || compile(workspace, options))?;
   let mut summaries = summaries::read_all(&workspace.summary_folder())?;
 
-  // The index needs only the definitions. A package that this build leaves
-  // out has source files too.
-  let mut sources = summaries
+  // The folder also has the programs of other shards.
+  summaries.retain(|it| output.units.contains(&it.unit));
+
+  // The index needs only the definitions.
+  let compiled: HashSet<_> = summaries
     .iter_mut()
     .flat_map(|it| it.sources.drain(..))
-    .chain(workspace.targets())
     .collect();
+
+  // A package that this build leaves out has source files too.
+  let mut sources = compiled.clone();
+  sources.extend(workspace.targets());
   add_declared(&mut sources, &workspace.root);
   summaries.push(output.native_code);
 
@@ -74,6 +83,7 @@ pub(crate) fn build(
   Ok(Build {
     programs: output.programs,
     index,
+    compiled,
     sources,
     crates: output.crates,
   })
