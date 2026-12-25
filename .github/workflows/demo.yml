@@ -75,7 +75,9 @@ jobs:
   save:
     name: Save
     needs: [plan, run]
-    if: ${{ !cancelled() && needs.plan.outputs.machines != '[]' }}
+    if: >-
+      ${{ !cancelled() && needs.plan.result == 'success'
+      && needs.plan.outputs.machines != '[]' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
