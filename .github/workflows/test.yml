@@ -52,7 +52,6 @@ permissions:
 
 jobs:
   plan:
-    name: Plan
     runs-on: ${{ inputs.runs-on }}
     outputs:
       chunks: ${{ steps.plan.outputs.chunks || '[]' }}
@@ -84,7 +83,6 @@ jobs:
           key: ${{ steps.check.outputs.key }}
 
   run:
-    name: Run
     needs: plan
     if: needs.plan.outputs.chunks != '[]'
     runs-on: ${{ inputs.runs-on }}
@@ -99,10 +97,10 @@ jobs:
           chunk: ${{ matrix.chunk }}
 
   # The name stays the same for any number of parts, so a branch rule can
-  # require this check. It is skipped only when `Plan` ran the tests itself and
+  # require this check. It is skipped only when `plan` ran the tests itself and
   # they passed, or when they passed on the same files before.
   merge:
-    name: Save
+    name: save
     needs: [plan, run]
     if: ${{ !cancelled() && needs.plan.outputs.finished != 'true' }}
     runs-on: ${{ inputs.runs-on }}
