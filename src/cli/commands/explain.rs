@@ -4,6 +4,7 @@ use std::process::ExitCode;
 
 use anyhow::{Result, bail};
 
+use super::exit::selection_code;
 use crate::cli::arguments::ExplainOptions;
 use crate::cli::state::Project;
 use crate::report::{count, explanation};
@@ -30,7 +31,8 @@ pub(in crate::cli) fn explain(options: &ExplainOptions) -> Result<ExitCode> {
     println!("and {}", count(rest + 1, "more test"));
   }
 
-  Ok(ExitCode::SUCCESS)
+  let is_selected = found.iter().any(|it| it.is_selected());
+  Ok(selection_code(options.exit_code, is_selected))
 }
 
 /// The tests that end with this name, or else those that contain it.

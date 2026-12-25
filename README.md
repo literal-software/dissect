@@ -48,6 +48,18 @@ to the test runner:
 cargo dissect run --workspace -- --no-fail-fast
 ```
 
+`cargo dissect status --exit-code` ends with the exit code 3 when at least one
+test is selected, and with 0 when none is. An error gives 1, and a wrong command
+line gives 2. A script can then start a service only when a test needs it:
+
+```bash
+code=0; cargo dissect status --exit-code || code=$?
+if [ "$code" -eq 3 ]; then docker compose up --detach; fi
+```
+
+`cargo dissect explain <test> --exit-code` does the same for the tests that it
+finds. Without the option, both commands end with 0 for any selection.
+
 ## Which tests run
 
 A test runs when one of these is true:

@@ -1,5 +1,6 @@
 //! One function for each command.
 
+mod exit;
 mod explain;
 mod lookup;
 mod overview;

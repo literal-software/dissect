@@ -8,6 +8,7 @@ Each test copies a sample project, changes it and runs a command.
 - [`lookup.rs`](lookup.rs): the tests of a function or a file
 - [`report.rs`](report.rs): the slowest tests and the most used functions
 - [`selection.rs`](selection.rs): one change and the tests that it selects
+- [`exit.rs`](exit.rs): the exit code of `status` and `explain`
 - [`split.rs`](split.rs): `plan`, `run --chunk` and `merge`
 - [`shard.rs`](shard.rs): several machines that compile at the same time
 - [`machines.rs`](machines.rs): the choice of the machines before a build

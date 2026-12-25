@@ -3,6 +3,7 @@
 #![allow(clippy::unwrap_used)]
 
 mod demo;
+mod exit;
 mod lifecycle;
 mod lookup;
 mod machines;

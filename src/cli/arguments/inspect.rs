@@ -15,6 +15,10 @@ pub(in crate::cli) struct StatusOptions {
   /// Write every decision as JSON
   #[arg(long)]
   pub json: bool,
+
+  /// End with the exit code 3 when at least one test is selected
+  #[arg(long)]
+  pub exit_code: bool,
 }
 
 /// The options of `explain`.
@@ -22,6 +26,10 @@ pub(in crate::cli) struct StatusOptions {
 pub(in crate::cli) struct ExplainOptions {
   /// The name of the test, or a part of it
   pub test: String,
+
+  /// End with the exit code 3 when at least one of the tests is selected
+  #[arg(long)]
+  pub exit_code: bool,
 
   #[command(flatten)]
   pub common: Common,
