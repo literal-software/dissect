@@ -151,7 +151,19 @@ env:
   CARGO_PROFILE_DEV_DEBUG: "false"
 
 jobs:
+  tested:
+    runs-on: ubuntu-latest
+    outputs:
+      untested: ${{ steps.check.outputs.shards != '[]' }}
+      key: ${{ steps.check.outputs.key }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: check
+        uses: literal-software/dissect/actions/check@v0
+
   plan:
+    needs: tested
+    if: needs.tested.outputs.untested == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -166,6 +178,11 @@ jobs:
         uses: literal-software/dissect/actions/machines@v0
         with:
           options: --workspace
+      # No machine starts, so the tests pass on these files.
+      - if: steps.plan.outputs.machines == '[]'
+        uses: literal-software/dissect/actions/passed@v0
+        with:
+          key: ${{ needs.tested.outputs.key }}
 
   test:
     needs: plan
@@ -185,30 +202,45 @@ jobs:
           libraries: ${{ needs.plan.outputs.libraries }}
 
   save:
-    needs: [plan, test]
+    needs: [tested, plan, test]
     if: >-
-      ${{ !cancelled() && needs.plan.result == 'success'
-      && needs.plan.outputs.machines != '[]' }}
+      ${{ !cancelled() && needs.tested.result == 'success'
+      && (needs.plan.result == 'success' && needs.plan.outputs.machines != '[]'
+      || needs.plan.result != 'failure' && github.event_name == 'push') }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
       actions: write
+      pull-requests: read
     steps:
       - uses: actions/checkout@v7
       - uses: literal-software/dissect/actions/save@v0
+        with:
+          machines: ${{ needs.plan.outputs.machines }}
+      - if: needs.test.result == 'success'
+        uses: literal-software/dissect/actions/passed@v0
+        with:
+          key: ${{ needs.tested.outputs.key }}
 ```
 
+- **`check`** runs before all other jobs. When the tests passed on the same
+  files before, no other job starts a test. `skip-tested: false` turns it off.
 - **`machines`** chooses the number of machines before anything is compiled. It
   also finds the last saved build of all that the test programs share: the
   packages from outside the workspace, its libraries and its programs. It
   compiles this build when none exists for the same outside packages.
 - **`test`** takes this build. It compiles the crates that changed since then
   and its share of the test programs, and runs the affected tests.
-- **`save`** joins the results of all machines for the next run.
+- **`save`** joins the results of all machines for the next run. After a merge
+  that starts no machine, it saves the results of the pull request.
 
-Run this workflow also on each push to `main`. When a library changed,
-`machines` then saves a new build, also without an affected test. The next pull
-requests start with it.
+Run this workflow also on each push to `main` and on a schedule:
+
+- **After a push**, `main` has the results, and new pull requests start with
+  them.
+- **In a nightly run**, `machines` saves a new build when a library changed. A
+  push also does this, but `check` skips most merges. Without a schedule, pull
+  requests can compile more and more crates.
 
 `machines` starts one machine for each 100 affected tests, and at most 8.
 `tests-per-machine` and `max-machines` change this. When nothing changed, no
@@ -237,9 +269,8 @@ compiled.
 ### Skip what already passed
 
 `check` finds an earlier run that passed on the same files in the last 14 days,
-on any branch. Use it as a step before `plan` or `machines`, as the
-[ready-made workflow](../.github/workflows/test.yml) does, and `passed` as the
-last step:
+on any branch. `passed` leaves the note for it, as the example above shows. The
+[ready-made workflow](../.github/workflows/test.yml) has both.
 
 ```yaml
       - id: check
@@ -247,9 +278,6 @@ last step:
         with:
           ignore: |
             docs/**
-      - if: steps.check.outputs.shards != '[]'
-        id: plan
-        uses: literal-software/dissect/actions/machines@v0
 ```
 
 - **Turn it off:** `skip-tested: false` starts the tests every time.
@@ -257,8 +285,10 @@ last step:
   names. Otherwise the check takes one for the other.
 - **`ignore`:** name only files that no build and no test reads. A file in
   `include_str!` is part of a build.
-- **Pull requests only:** each other event runs the plan. The main branch then
-  takes over the results of the pull request.
+- **After a merge:** the files are those of the pull request when `main` did not
+  move, so no test starts. Run `save` then too, because it saves the results of
+  the pull request for the others.
+- **Nightly and manual runs** start the tests every time.
 - **Run again:** the button "Re-run all jobs" of GitHub tests again, because
   GitHub hides the notes of the run that it repeats.
 

@@ -117,7 +117,8 @@ fn only_the_shards_that_did_not_pass_run() {
 
   repository.pass(&key, &[1, 2, 3]);
   assert_eq!(repository.check("pull_request").1, "[]");
-  assert_eq!(repository.check("push").1, ALL);
+  assert_eq!(repository.check("push").1, "[]");
+  assert_eq!(repository.check("schedule").1, ALL);
 }
 
 #[test]

@@ -1,9 +1,15 @@
 name: Save
 description: >-
   Saves the results of all machines for the next run, and deletes the files
-  that they replace
+  that they replace. After a merge without a machine, it saves the results of
+  the pull request
 
 inputs:
+  machines:
+    description: >-
+      The output `machines` of `actions/machines`. It is empty when that action
+      did not run
+    required: true
   name:
     description: The name that the plan has
     default: default
@@ -16,29 +22,50 @@ runs:
   steps:
     - shell: bash
       working-directory: ${{ inputs.working-directory }}
-      run: rm -rf dissect-start dissect-new
+      run: |
+        rm -rf dissect-start dissect-new
+        mkdir -p dissect-start/records
 
-    - uses: actions/download-artifact@v8
+    # Other pull requests start with the results of the main branch, and they
+    # cannot read those of this pull request.
+    - if: contains(fromJSON('["", "[]"]'), inputs.machines)
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        ARTIFACT: dissect-records-${{ runner.os }}-${{ inputs.name }}
+        FOLDER: ${{ inputs.working-directory }}/dissect-start/records
+        SCRIPT: ${{ github.action_path }}/../plan/find-record.sh
+      run: >-
+        "$SCRIPT" "$GITHUB_REPOSITORY" "$GITHUB_SHA" "$ARTIFACT" "$FOLDER"
+
+    - if: ${{ !contains(fromJSON('["", "[]"]'), inputs.machines) }}
+      uses: actions/download-artifact@v8
       with:
         name: dissect-start-${{ inputs.name }}
         path: ${{ inputs.working-directory }}/dissect-start
 
-    - uses: actions/download-artifact@v8
+    - if: ${{ !contains(fromJSON('["", "[]"]'), inputs.machines) }}
+      uses: actions/download-artifact@v8
       with:
         pattern: dissect-new-${{ inputs.name }}-*
         path: ${{ inputs.working-directory }}/dissect-new
         merge-multiple: true
 
     # A shard that did not run keeps its record.
-    - shell: bash
+    - id: records
+      shell: bash
       working-directory: ${{ inputs.working-directory }}
       run: |
         if [ -d dissect-new ]; then
           cp dissect-new/* dissect-start/records/
         fi
 
+        echo "count=$(find dissect-start/records -type f | wc -l | xargs)" \
+          >> "$GITHUB_OUTPUT"
+
     # GitHub finds a cache only by the same path as in `actions/machines`.
-    - uses: actions/cache/save@v6
+    - if: steps.records.outputs.count != '0'
+      uses: actions/cache/save@v6
       with:
         path: ${{ inputs.working-directory }}/dissect-start/records
         key: >-
@@ -57,7 +84,8 @@ runs:
         retention-days: 14
         overwrite: true
 
-    - shell: bash
+    - if: steps.records.outputs.count != '0'
+      shell: bash
       env:
         GH_TOKEN: ${{ github.token }}
         CACHES: dissect-records-${{ runner.os }}-${{ inputs.name }}-

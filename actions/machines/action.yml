@@ -132,7 +132,10 @@ runs:
 
     # The machines take the newest build with the same outside packages, and
     # compile the crates that changed since then.
-    - if: steps.choose.outputs.machines != '[]' || github.event_name == 'push'
+    - if: >-
+        steps.choose.outputs.machines != '[]'
+        || contains(fromJSON('["push", "schedule", "workflow_dispatch"]'),
+        github.event_name)
       id: saved
       uses: actions/cache/restore@v6
       with:
@@ -145,12 +148,14 @@ runs:
           steps.choose.outputs.packages }}-
         lookup-only: true
 
-    # Without such a build, this job makes one. A push also makes one after
-    # each change of a library, because the next pull requests start with it.
+    # Without such a build, this job makes one. Outside pull requests, it also
+    # makes one after each change of a library, because the next pull requests
+    # start with it.
     - if: >-
         steps.saved.outcome == 'success'
         && steps.saved.outputs.cache-hit != 'true'
-        && (github.event_name == 'push'
+        && (contains(fromJSON('["push", "schedule", "workflow_dispatch"]'),
+        github.event_name)
         || steps.saved.outputs.cache-matched-key == '')
       id: older
       uses: actions/cache/restore@v6
