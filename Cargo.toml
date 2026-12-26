@@ -1,6 +1,6 @@
 [package]
 name = "cargo-dissect"
-version = "0.2.0"
+version = "0.2.1"
 edition = "2024"
 rust-version = "1.88"
 description = "Run only the tests your change affects."
@@ -9,7 +9,10 @@ repository = "https://github.com/literal-software/dissect"
 readme = "README.md"
 keywords = ["cargo", "testing", "test-selection", "nextest", "ci"]
 categories = ["development-tools::cargo-plugins", "development-tools::testing"]
-exclude = ["/.github", "/demo", "/actions"]
+# The package has the program, its unit tests and the documents. The tests in
+# `tests` use sample projects, and a package cannot contain a folder that has
+# its own manifest.
+exclude = ["/.github", "/actions", "/demo", "/tests"]
 
 [dependencies]
 anyhow = "1"

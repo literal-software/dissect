@@ -46,3 +46,15 @@ jobs:
         with:
           tool: nextest
       - run: cargo +stable nextest run --locked --no-fail-fast
+
+      # The package for crates.io has no `tests` folder. Its unit tests must
+      # pass without the files that are not in the package.
+      - name: Test the package
+        run: |
+          cargo +stable package --locked --no-verify --target-dir "$PACKAGE"
+          cd "$PACKAGE/package"
+          tar -xzf cargo-dissect-*.crate
+          cd cargo-dissect-*/
+          cargo +stable test --locked --target-dir "$GITHUB_WORKSPACE/target"
+        env:
+          PACKAGE: ${{ runner.temp }}/package
