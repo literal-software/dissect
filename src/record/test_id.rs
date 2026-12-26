@@ -47,6 +47,12 @@ impl TestId {
       Self::new(program, WHOLE_PROGRAM)
     }
   }
+
+  /// Whether this is all tests of a program. The name of a single test
+  /// cannot start with `*`.
+  pub fn is_whole(&self) -> bool {
+    self.name.starts_with(WHOLE_PROGRAM)
+  }
 }
 
 impl fmt::Display for TestId {

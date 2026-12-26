@@ -1,4 +1,6 @@
-//! The options of `status`, `explain` and `tests`.
+//! The options of `status`, `explain`, `tests` and `report`.
+
+use std::num::NonZeroUsize;
 
 use clap::Args;
 
@@ -36,6 +38,21 @@ pub(in crate::cli) struct LookupOptions {
   pub common: Common,
 
   /// Write the functions, the files and their tests as JSON
+  #[arg(long)]
+  pub json: bool,
+}
+
+/// The options of `report`.
+#[derive(Debug, Args)]
+pub(in crate::cli) struct ReportOptions {
+  #[command(flatten)]
+  pub common: Common,
+
+  /// How many tests and functions to show
+  #[arg(long, value_name = "N", default_value = "10", conflicts_with = "json")]
+  pub top: NonZeroUsize,
+
+  /// Write all tests and functions as JSON
   #[arg(long)]
   pub json: bool,
 }

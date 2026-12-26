@@ -1,10 +1,5 @@
 //! Asks the record which tests ran a function or can read a file.
 
-use std::collections::BTreeMap;
-use std::fs;
-use std::path::{Path, PathBuf};
-use std::time::SystemTime;
-
 use serde_json::Value;
 
 use crate::support::Project;
@@ -109,30 +104,12 @@ fn a_failed_test_is_counted_apart() {
 #[test]
 fn a_lookup_builds_nothing() {
   let project = Project::recorded();
-  let before = files(&project.path("target/dissect"));
+  let before = project.built_files();
 
   // This code does not compile.
   project.edit("shop/src/cart.rs", "price).sum()", "price).sum(");
   let text = project.succeed(&["tests", TOTAL]);
 
   assert!(text.contains("  shop::cart total\n"), "{text}");
-  assert_eq!(files(&project.path("target/dissect")), before);
-}
-
-/// Every file in the folder with the time of its last change.
-fn files(folder: &Path) -> BTreeMap<PathBuf, SystemTime> {
-  let mut found = BTreeMap::new();
-
-  for entry in fs::read_dir(folder).unwrap() {
-    let path = entry.unwrap().path();
-
-    if path.is_dir() {
-      found.extend(files(&path));
-    } else {
-      let time = fs::symlink_metadata(&path).unwrap().modified().unwrap();
-      found.insert(path, time);
-    }
-  }
-
-  found
+  assert_eq!(project.built_files(), before);
 }

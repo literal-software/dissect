@@ -37,6 +37,7 @@ the records of the tests that it runs.
 | `cargo dissect status` | Shows which tests a run selects, and why |
 | `cargo dissect explain <test>` | Shows why one test is selected or skipped |
 | `cargo dissect tests <name>` | Lists the tests that ran a function |
+| `cargo dissect report` | Lists the slowest tests and the most used functions |
 | `cargo dissect record` | Runs every test and records it again |
 
 Options such as `--workspace`, `--package` and `--features` select what is
@@ -132,6 +133,39 @@ to the file selects. For a file that is compiled into the code, give the name of
 a function in it.
 
 The command compiles nothing. `--json` writes the same answer for scripts.
+
+## Slow tests and expensive changes
+
+The record also shows where the time of the tests goes:
+
+```console
+$ cargo dissect report --top 2
+Slowest tests
+   4.1 s  billing::import large_file
+  820 ms  billing::export csv_with_a_line
+  and 292 more tests
+Functions that the most tests ran
+  212 tests  19.4 s  billing::money::parse
+   96 tests  11.0 s  <billing::terms::Terms>::due
+  and 1,310 more functions
+294 tests, 26.3 s in total
+```
+
+The first list has the tests with the longest last run. The second list has the
+functions that select the most tests when they change. Each line has the number
+of these tests and their time, added up. Tests run in parallel, so a run usually
+takes less time than this sum.
+
+All functions in the list belong to the workspace, because a recording does not
+count the code of dependencies. A function that a comment excludes is in the
+list too, although a change to it selects no test. A test that failed last time
+has a time and the mark `(failed)`, but the record has no functions of it. With
+the `cargo-test` runner, each entry is a whole test program with the name
+`<program> *`.
+
+`--top` sets the length of the lists, which is 10 by default. The command
+compiles nothing. `--json` writes all tests and functions, with times in
+milliseconds.
 
 ## Code that selects no test
 
