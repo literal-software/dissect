@@ -313,7 +313,7 @@ of caches for a repository and deletes the oldest ones first.
 
 `plan` downloads `cargo-dissect` itself from a release. When no release was
 built from exactly the source of the action, `plan` compiles the program and
-keeps it in the cache.
+keeps it in the cache. [`release.md`](release.md) describes the releases.
 
 In a job with several plans, the first one gets `cache: restore` and the last
 one `cache: save`. A plan between them gets `cache: "false"`.

@@ -277,6 +277,22 @@ ignored tests says nothing about them.
 
 Both leave out doc tests. Run them with `cargo test --doc`.
 
+## Results of two branches
+
+A run can read a second record, such as that of the main branch:
+
+```bash
+cargo dissect run --other-record-file main-record
+```
+
+A test does not run when it passed on the same code in one of the two records.
+A test that failed in the first record always runs. The run writes one record
+with the results of both, so the next run needs only that record.
+
+`status`, `plan` and `machines` accept the option too. `--other-records` names
+a folder with one file for each shard. The actions use both records without a
+setting: see [docs/ci.md](docs/ci.md#where-the-record-comes-from).
+
 ## CI
 
 One job builds the tests, selects them and splits them over a few machines. A
