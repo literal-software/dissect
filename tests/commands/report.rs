@@ -28,70 +28,105 @@ fn names(json: &Value) -> Vec<String> {
   tests.chain(functions.map(|it| text(&it["name"]))).collect()
 }
 
-#[test]
-fn the_text_has_the_order_of_the_json() {
-  let project = Project::recorded();
-  let json = json(&project, &["report", "--json"]);
+/// The text has the order of the JSON.
+fn check_order(project: &Project) {
+  let json = json(project, &["report", "--json"]);
   let text = project.succeed(&["report", "--top", "10000"]);
   let lines: Vec<_> = text.lines().filter(|it| it.starts_with("  ")).collect();
   let names = names(&json);
 
-  assert_eq!(lines.len(), names.len(), "{text}");
+  assert_eq!(lines.len(), names.len(), "order: {text}");
 
   for (line, name) in lines.iter().zip(&names) {
-    assert!(line.ends_with(&format!("  {name}")), "{line} is not {name}");
+    let is_same = line.ends_with(&format!("  {name}"));
+    assert!(is_same, "order: {line} is not {name}");
   }
 }
 
-#[test]
-fn the_lists_start_with_the_largest_numbers() {
-  let project = Project::recorded();
-  let json = json(&project, &["report", "--json"]);
+/// The lists start with the largest numbers.
+fn check_numbers(project: &Project) {
+  let json = json(project, &["report", "--json"]);
   let (tests, functions) = (list(&json, "tests"), list(&json, "functions"));
 
-  assert!(number(&json, "total") >= 18, "{json}");
-  assert_eq!(json["failed"], 0);
-  assert_eq!(tests.len() as u64, number(&json, "total"));
-  assert!(tests.is_sorted_by_key(|it| u64::MAX - number(it, "millis")));
-  assert!(functions.is_sorted_by_key(|it| u64::MAX - number(it, "tests")));
+  assert!(number(&json, "total") >= 18, "numbers: {json}");
+  assert_eq!(json["failed"], 0, "numbers: failed tests");
+  assert_eq!(
+    tests.len() as u64,
+    number(&json, "total"),
+    "numbers: listed tests"
+  );
+  assert!(
+    tests.is_sorted_by_key(|it| u64::MAX - number(it, "millis")),
+    "numbers: order of the tests"
+  );
+  assert!(
+    functions.is_sorted_by_key(|it| u64::MAX - number(it, "tests")),
+    "numbers: order of the functions"
+  );
 
   let sum: u64 = tests.iter().map(|it| number(it, "millis")).sum();
-  assert_eq!(number(&json, "millis"), sum);
+  assert_eq!(number(&json, "millis"), sum, "numbers: sum of the times");
 }
 
-#[test]
-fn a_function_has_as_many_tests_as_the_lookup_lists() {
-  let project = Project::recorded();
-  let report = json(&project, &["report", "--json"]);
-  let lookup = json(&project, &["tests", "", "--json"]);
+/// A function has as many tests as the lookup lists.
+fn check_functions(project: &Project) {
+  let report = json(project, &["report", "--json"]);
+  let lookup = json(project, &["tests", "", "--json"]);
   let functions = list(&report, "functions");
 
-  assert_eq!(functions.len(), list(&lookup, "functions").len());
+  assert_eq!(
+    functions.len(),
+    list(&lookup, "functions").len(),
+    "functions: number of functions"
+  );
 
   for found in list(&lookup, "functions") {
     let mut functions = functions.iter();
     let function = functions.find(|it| it["name"] == found["name"]).unwrap();
     let tests = list(found, "tests").len();
-    assert_eq!(number(function, "tests"), tests as u64, "{function}");
+    assert_eq!(
+      number(function, "tests"),
+      tests as u64,
+      "functions: {function}"
+    );
   }
 
   let heading = functions.iter().find(|it| it["name"] == HEADING).unwrap();
-  assert!(number(heading, "tests") >= 2, "{heading}");
+  assert!(number(heading, "tests") >= 2, "functions: {heading}");
 }
 
-#[test]
-fn a_limit_leaves_out_the_rest() {
-  let project = Project::recorded();
-  let total = number(&json(&project, &["report", "--json"]), "total");
+/// A limit leaves out the rest.
+fn check_limit(project: &Project) {
+  let total = number(&json(project, &["report", "--json"]), "total");
   let text = project.succeed(&["report", "--top", "1"]);
   let lines: Vec<_> = text.lines().collect();
 
-  assert_eq!(lines.len(), 7, "{text}");
-  assert_eq!(lines[0], "Slowest tests");
-  assert_eq!(lines[2], format!("  and {} more tests", total - 1));
-  assert_eq!(lines[3], "Functions that the most tests ran");
-  assert!(lines[5].ends_with(" more functions"), "{text}");
-  assert!(lines[6].starts_with(&format!("{total} tests, ")), "{text}");
+  assert_eq!(lines.len(), 7, "limit: {text}");
+  assert_eq!(lines[0], "Slowest tests", "limit: {text}");
+  assert_eq!(
+    lines[2],
+    format!("  and {} more tests", total - 1),
+    "limit: {text}"
+  );
+  assert_eq!(
+    lines[3], "Functions that the most tests ran",
+    "limit: {text}"
+  );
+  assert!(lines[5].ends_with(" more functions"), "limit: {text}");
+  assert!(
+    lines[6].starts_with(&format!("{total} tests, ")),
+    "limit: {text}"
+  );
+}
+
+#[test]
+fn a_report_has_the_numbers_of_the_record() {
+  let project = Project::recorded();
+
+  check_order(&project);
+  check_numbers(&project);
+  check_functions(&project);
+  check_limit(&project);
 }
 
 #[test]

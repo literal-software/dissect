@@ -206,7 +206,7 @@ fn a_watched_file_selects_every_test() {
   let project = recorded_with(settings);
 
   project.edit("notes.txt", "one", "two");
-  assert!(project.selected().contains("cart total"));
+  assert_eq!(project.selected().len(), 19);
 }
 
 /// Excludes a function of the sample and records every test.
@@ -329,15 +329,11 @@ fn a_feature_of_a_dependency_selects_the_tests_that_call_it() {
 }
 
 #[test]
-fn a_lint_and_a_comment_in_a_manifest_select_nothing() {
-  let lint = "# A note.\n[lints.rust]\nunused = \"warn\"\n\n[dependencies]";
-  check("shop/Cargo.toml", "[dependencies]", lint, &[]);
-}
-
-#[test]
-fn a_field_for_a_registry_in_a_manifest_selects_nothing() {
-  let listing = "keywords = [\"shop\"]\npublish = false\n\n[dependencies]";
-  check("shop/Cargo.toml", "[dependencies]", listing, &[]);
+fn a_lint_a_comment_and_a_field_for_a_registry_select_nothing() {
+  let unrelated = "keywords = [\"shop\"]\npublish = false\n\n\
+                   # A note.\n[lints.rust]\nunused = \"warn\"\n\n\
+                   [dependencies]";
+  check("shop/Cargo.toml", "[dependencies]", unrelated, &[]);
 }
 
 #[test]

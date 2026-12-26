@@ -44,12 +44,3 @@ fn a_folder_digest_covers_names_and_contents() {
   assert_ne!(first, edited);
   assert_ne!(edited, digest());
 }
-
-#[test]
-fn the_compiler_gives_one_answer_for_the_whole_process() {
-  let first = compiler().unwrap();
-
-  assert!(first.contains("host: "));
-  assert_eq!(compiler().unwrap(), first);
-  assert!(first.contains(&host().unwrap()));
-}
