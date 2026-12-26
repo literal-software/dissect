@@ -22,9 +22,17 @@ It uses stable Rust, 1.88 or newer.
 ## Start
 
 ```bash
-cargo install --locked --git https://github.com/literal-software/dissect
+cargo install --locked cargo-dissect
 cargo install --locked cargo-nextest
 cargo dissect run
+```
+
+`cargo install` compiles the newest release from
+[crates.io](https://crates.io/crates/cargo-dissect). To compile the newest
+commit of `main` in place of a release, install from the repository:
+
+```bash
+cargo install --locked --git https://github.com/literal-software/dissect
 ```
 
 The first run has no record, so it runs every test. Each later run updates
