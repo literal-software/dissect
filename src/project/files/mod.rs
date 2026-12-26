@@ -3,11 +3,13 @@
 //! A compiled file needs no entry here: the fingerprints cover it. Another
 //! file counts when the source code names it or when a setting asks for it.
 
+mod items;
 mod marks;
 mod modules;
 mod named;
 mod path;
 mod readable;
+mod test_code;
 mod walk;
 
 use std::collections::{BTreeMap, HashSet};
@@ -17,6 +19,7 @@ use anyhow::{Context, Result};
 use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
 
+pub(crate) use items::items_after;
 pub(crate) use marks::MARK;
 pub(super) use marks::has_mark;
 pub(crate) use modules::add_declared;
@@ -24,6 +27,7 @@ pub(crate) use named::Named;
 use named::Naming;
 pub(crate) use path::relative;
 pub(crate) use readable::Readable;
+pub(crate) use test_code::TestCode;
 pub(super) use walk::is_generated;
 pub(crate) use walk::{mark_generated, source_files};
 

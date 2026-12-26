@@ -22,11 +22,24 @@ pub(crate) struct Summary {
   pub sources: Vec<String>,
   /// How long the compiler worked on it, in milliseconds.
   pub millis: u64,
+  /// The functions without code. They are no items, because they change the
+  /// digest of nothing.
+  pub uncalled: Vec<Uncalled>,
   defined: Names,
   others: Names,
   items: Vec<Item>,
   /// The references of all items, one item after the other.
   references: Vec<u32>,
+}
+
+/// A function for which the compiler wrote no code, because nothing in its
+/// crate calls it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) struct Uncalled {
+  /// The mangled name.
+  pub symbol: String,
+  /// Where the source of the function starts.
+  pub source: Option<SourceLine>,
 }
 
 /// One function or static of a summary.
@@ -59,8 +72,9 @@ impl Summary {
       ..Self::default()
     };
     let mut numbers = HashMap::with_capacity(definitions.len());
+    let has_code = |it: &&Definition| it.role != Role::Uncalled;
 
-    for definition in definitions {
+    for definition in definitions.iter().filter(has_code) {
       let symbol = definition.symbol.as_str();
       numbers
         .entry(symbol)
@@ -68,7 +82,14 @@ impl Summary {
     }
 
     for definition in definitions {
-      summary.add(definition, &mut numbers);
+      if definition.role == Role::Uncalled {
+        summary.uncalled.push(Uncalled {
+          symbol: definition.symbol.clone(),
+          source: definition.source.clone(),
+        });
+      } else {
+        summary.add(definition, &mut numbers);
+      }
     }
 
     summary
@@ -190,6 +211,9 @@ pub(crate) enum Role {
   Silent,
   /// The code can run before `main`, so it belongs to every test.
   Startup,
+  /// The function has no code, because nothing in its crate calls it. A
+  /// summary keeps it apart from its items.
+  Uncalled,
 }
 
 /// A line of a source file.

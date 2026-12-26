@@ -47,6 +47,7 @@ fn run_command(command: Command) -> Result<ExitCode> {
     Command::Explain(options) => commands::explain(&options),
     Command::Tests(options) => commands::lookup(&options),
     Command::Report(options) => commands::report(&options),
+    Command::Untested(options) => commands::untested(&options),
     Command::Machines(options) => commands::choose_machines(&options),
     Command::Libraries(options) => commands::libraries(&options),
     Command::Compile(options) => commands::compile(&options),

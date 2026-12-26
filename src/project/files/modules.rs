@@ -37,7 +37,14 @@ fn modules(source: &str, root: &Path) -> Vec<String> {
     return Vec::new();
   };
 
-  declarations(&text)
+  modules_in(&text, source, root)
+}
+
+/// The files of the modules that this text of a source declares.
+pub(super) fn modules_in(text: &str, source: &str, root: &Path) -> Vec<String> {
+  let file = root.join(source);
+
+  declarations(text)
     .into_iter()
     .flat_map(|it| it.places(&file))
     .filter(|path| path.is_file())

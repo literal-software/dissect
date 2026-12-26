@@ -1,4 +1,4 @@
-//! The options of `status`, `explain`, `tests` and `report`.
+//! The options of `status`, `explain`, `tests`, `report` and `untested`.
 
 use std::num::NonZeroUsize;
 
@@ -61,6 +61,21 @@ pub(in crate::cli) struct ReportOptions {
   pub top: NonZeroUsize,
 
   /// Write all tests and functions as JSON
+  #[arg(long)]
+  pub json: bool,
+}
+
+/// The options of `untested`.
+#[derive(Debug, Args)]
+pub(in crate::cli) struct UntestedOptions {
+  /// Show only the functions whose path or file contains this text
+  #[arg(value_name = "TEXT")]
+  pub limit: Option<String>,
+
+  #[command(flatten)]
+  pub common: Common,
+
+  /// Write the functions as JSON
   #[arg(long)]
   pub json: bool,
 }

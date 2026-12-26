@@ -208,3 +208,14 @@ fn a_copy_with_the_same_code_adds_nothing() {
 
   assert_eq!(digest_of(&before, RUN), digest_of(&after, RUN));
 }
+
+#[test]
+fn a_function_without_code_changes_no_digest() {
+  let run = || item(RUN, "run", Role::Counted, &[OTHER]);
+  let without = index(vec![run()]);
+  let with = index(vec![run(), item(OTHER, "", Role::Uncalled, &[])]);
+
+  assert_eq!(digest_of(&with, RUN), digest_of(&without, RUN));
+  assert_eq!(with.functions().len(), 1);
+  assert_eq!(with.uncalled()[0].readable, "app::other");
+}

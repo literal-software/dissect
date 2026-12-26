@@ -38,6 +38,7 @@ the records of the tests that it runs.
 | `cargo dissect explain <test>` | Shows why one test is selected or skipped |
 | `cargo dissect tests <name>` | Lists the tests that ran a function |
 | `cargo dissect report` | Lists the slowest tests and the most used functions |
+| `cargo dissect untested` | Lists the functions that no recorded test ran |
 | `cargo dissect record` | Runs every test and records it again |
 
 Options such as `--workspace`, `--package` and `--features` select what is
@@ -207,6 +208,40 @@ comment is removed, the changes since then count.
 
 The comment does not cover derived traits, constants and statics. In a profile
 without debug information, the workspace compiles again after the first comment.
+
+## Functions that no test runs
+
+The records also show the gaps in the tests:
+
+```console
+$ cargo dissect untested --workspace
+crates/orders/src/refund.rs
+  14  orders::refund::partial
+  52  <orders::refund::Refund>::cancel
+
+crates/stock/src/count.rs
+  31  stock::count::round_up::{closure#0}
+
+3 of 412 functions ran in no recorded test
+  counted as run, but changed since then: 2 functions
+  failed last time, so not in the record: 1 test
+```
+
+The command builds the tests, but it runs none. A text after `untested` limits
+the list to the functions whose path or file contains it, such as `refund` or
+`crates/stock/`. `--json` writes the list for scripts.
+
+- A function that changed since a test ran it counts as run.
+- The record has no functions of a failed test. They are in the list when no
+  other test ran them.
+- A generic function counts once, and so does a default method of a trait.
+- A closure has its own entry only when a test ran the function around it.
+- A macro crate runs in the compiler, so a function of it is in the list only
+  when code calls it.
+- The list leaves out the tests and their helpers, benches, examples, code from
+  outside the workspace, and code that a build script or the compiler wrote.
+- It also leaves out functions with `// dissect: ignore`, and shows how many of
+  them no test ran.
 
 ## Crash reports
 

@@ -16,7 +16,7 @@ use md5::{Digest as _, Md5};
 use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
 
-use super::{Digest, Role, SourceLine, Summary, symbol};
+use super::{Digest, Role, SourceLine, Summary, Uncalled, symbol};
 use crate::project::Dependencies;
 use items::Items;
 
@@ -27,6 +27,10 @@ pub(crate) type FunctionId = u32;
 #[derive(Debug, Default, Serialize, Deserialize)]
 pub(crate) struct Index {
   functions: Vec<Function>,
+  /// The functions without code. No test can run them, so only the machine
+  /// that built the tests has them.
+  #[serde(skip)]
+  uncalled: Vec<Function>,
   /// The profile runtime names a function by a hash of its mangled name.
   by_reference: HashMap<u64, FunctionId>,
   by_name: HashMap<String, FunctionId>,
@@ -57,12 +61,14 @@ pub(crate) struct Function {
 
 impl Index {
   /// Joins the crates of a build with the crates that they depend on.
-  pub fn new(summaries: Vec<Summary>, dependencies: &Dependencies) -> Self {
+  pub fn new(mut summaries: Vec<Summary>, dependencies: &Dependencies) -> Self {
+    let uncalled = take_uncalled(&mut summaries);
     let items = Items::collect(summaries, dependencies);
     let reach = items.reach();
     let mut index = Self {
       startup: items.startup(&reach),
       silent: items.silent_of_workspace(),
+      uncalled,
       ..Self::default()
     };
 
@@ -76,7 +82,9 @@ impl Index {
 
   /// Excludes the functions whose first line passes the test.
   pub fn ignore(&mut self, is_ignored: impl Fn(&SourceLine) -> bool) {
-    for function in &mut self.functions {
+    let functions = self.functions.iter_mut();
+
+    for function in functions.chain(&mut self.uncalled) {
       function.ignored = function.source.as_ref().is_some_and(&is_ignored);
     }
   }
@@ -94,6 +102,17 @@ impl Index {
   /// The function at this position.
   pub fn function(&self, id: FunctionId) -> &Function {
     &self.functions[id as usize]
+  }
+
+  /// Every function, in the order of its position.
+  pub fn functions(&self) -> &[Function] {
+    &self.functions
+  }
+
+  /// The functions that have no code in at least one crate of the build,
+  /// because nothing calls them there. Another crate can have their code.
+  pub fn uncalled(&self) -> &[Function] {
+    &self.uncalled
   }
 
   /// The hash of the code that can run before `main`.
@@ -155,6 +174,30 @@ fn counted_functions(items: &Items, reach: &[Digest]) -> Vec<(Function, u64)> {
       },
     )
     .collect()
+}
+
+/// Removes the functions without code from the summaries. They change the
+/// digest of no other item.
+fn take_uncalled(summaries: &mut [Summary]) -> Vec<Function> {
+  let taken = summaries
+    .iter_mut()
+    .flat_map(|summary| std::mem::take(&mut summary.uncalled));
+
+  taken.map(without_code).collect()
+}
+
+fn without_code(function: Uncalled) -> Function {
+  let digest = Digest::of("");
+
+  Function {
+    name: symbol::normalize(&function.symbol).into_owned(),
+    readable: symbol::readable(&function.symbol),
+    own: digest,
+    digest,
+    source: function.source,
+    silent: Vec::new(),
+    ignored: false,
+  }
 }
 
 /// The hash by which the profile runtime names a function.

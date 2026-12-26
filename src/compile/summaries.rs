@@ -17,7 +17,7 @@ pub(super) const WITHOUT_LINES: &str = "without-lines";
 
 /// Raise it when the layout of a summary changes. A build with other summaries
 /// does not count then, because this program cannot read them.
-pub(crate) const FORMAT: u32 = 3;
+pub(crate) const FORMAT: u32 = 4;
 
 /// Writes the summary of one crate.
 pub(super) fn write(

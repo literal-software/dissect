@@ -9,6 +9,7 @@ One function for each command.
 - [`lookup.rs`](lookup.rs): `tests`
 - [`report.rs`](report.rs): `report`
 - [`exit.rs`](exit.rs): the exit code of `status` and `explain`
+- [`untested.rs`](untested.rs): `untested`
 - [`overview.rs`](overview.rs): shows the overview of a run
 - [`prepare.rs`](prepare.rs): `machines`, `libraries` and `compile`
 - [`split/`](split/): `plan`, `run --chunk` and `merge`

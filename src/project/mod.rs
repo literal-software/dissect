@@ -10,8 +10,8 @@ mod workspace;
 pub(crate) use dependencies::Dependencies;
 pub(crate) use environment::{Environment, host};
 pub(crate) use files::{
-  Files, MARK, Named, Readable, add_declared, mark_generated, relative,
-  source_files,
+  Files, MARK, Named, Readable, TestCode, add_declared, items_after,
+  mark_generated, relative, source_files,
 };
 #[cfg(test)]
 pub(crate) use settings::FileRule;

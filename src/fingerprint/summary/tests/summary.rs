@@ -85,3 +85,18 @@ fn numbers_without_a_name_are_not_sound() {
   assert!(!unknown_name.is_sound());
   assert!(!end_past_the_list.is_sound());
 }
+
+#[test]
+fn a_function_without_code_is_no_item() {
+  let uncalled = Definition {
+    role: Role::Uncalled,
+    ..definition("b", &[])
+  };
+  let summary = Summary::of(&[definition("a", &["b"]), uncalled]);
+
+  assert_eq!(summary.items().len(), 1);
+  assert_eq!(summary.defined(), 1);
+  assert!(!summary.defines(summary.references(0)[0]));
+  assert_eq!(summary.uncalled[0].symbol, "b");
+  assert!(summary.is_sound());
+}

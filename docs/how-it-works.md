@@ -138,6 +138,13 @@ command does not have is not in the table.
 
 When a signal stops the command, there is no table.
 
+## Untested functions
+
+`cargo dissect untested` lists the counted functions that are in no record. The
+compiler writes no code for a private, generic or `#[inline]` function that
+nothing calls. The coverage map of the crate still names it, so the summary has
+its name and its line. Such a function has no effect on the selection.
+
 ## Safety
 
 A tool that skips tests must not skip one that would fail. The repository
