@@ -102,7 +102,7 @@ jobs:
       - uses: literal-software/dissect/actions/merge@v0
 ```
 
-- **`plan`** restores the record from the cache, compiles the tests once and
+- **`plan`** restores the records from the cache, compiles the tests once and
   writes the plan. The summary page of the run shows how many tests are
   selected, and why.
 - **`run`** runs one part from the compiled tests. It compiles nothing.
@@ -320,14 +320,25 @@ one `cache: save`. A plan between them gets `cache: "false"`.
 
 ## Where the record comes from
 
-GitHub lets a pull request read the caches of its base branch. A new branch
-therefore starts with the record of `main`.
+A run reads two records, and a test does not run when it passed on the same
+code in one of them:
 
-`main` cannot read the cache of a pull request. For this reason, `merge` also
-keeps the record as an artifact, and `plan` looks for it when `main` gets the
-commit of a merged pull request. The tests that the pull request ran do not
-run again. When `main` did not move in between, `plan` builds nothing. This
-needs two permissions:
+- **A pull request** has a record of its own and reads that of its base branch.
+  When another pull request merges, the tests of that change do not run again
+  here.
+- **A push to `main`** reads the record of `main` and that of the merged pull
+  request.
+
+A test that failed in the first of the two records always runs again.
+
+The run saves one record with the results of both. It saves this record only
+for its own branch, so an open pull request does not change what others read.
+
+GitHub lets a pull request read the caches of its base branch, but `main`
+cannot read the cache of a pull request. For this reason, `merge` and `save`
+also keep the record of a pull request as an artifact, and the first job looks
+for it when `main` gets the commit of a merged pull request. This needs two
+permissions:
 
 ```yaml
 permissions:
@@ -336,8 +347,8 @@ permissions:
   pull-requests: read
 ```
 
-Without them, or for a pull request from a fork, the record comes from the
-cache of `main`.
+Without them, or after the merge of a pull request from a fork, `main` uses
+only its own record.
 
 ## How long GitHub keeps the files
 
@@ -379,7 +390,8 @@ cargo dissect merge --plan dissect-plan
    `dissect-plan/plan.json` lists the parts.
 2. Run one part on each machine. It writes `dissect-plan/results-<number>`.
 3. Copy the results into `dissect-plan` on the last machine and merge them.
-4. Keep the record between runs. `--record-file` sets its place.
+4. Keep the record between runs. `--record-file` sets its place, and
+   `--other-record-file` names a second one, such as that of the main branch.
 
 For several machines that compile, the commands are these:
 
@@ -397,3 +409,4 @@ cargo dissect run --shard 1/8 --records records
    `target/dissect` for the next run.
 3. Run `compile` with all shards of a machine, and then `run` for each of them.
 4. Copy the changed files in `records` back, and keep the folder between runs.
+   `--other-records` names a second folder for `machines` and `run`.

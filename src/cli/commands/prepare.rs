@@ -65,7 +65,10 @@ pub(in crate::cli) fn choose_machines(
       unknown.push(shard);
     } else if options.all {
       shards.push((shard, Forecast::everything(&project.record)));
-    } else if !project.is_settled() {
+    } else if project.is_settled() {
+      // No machine writes the record of this shard.
+      project.keep_record()?;
+    } else {
       shards.push((shard, project.forecast()?));
     }
   }

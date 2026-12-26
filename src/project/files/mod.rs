@@ -13,7 +13,7 @@ mod test_code;
 mod walk;
 
 use std::collections::{BTreeMap, HashSet};
-use std::path::Path;
+use std::path::PathBuf;
 
 use anyhow::{Context, Result};
 use rayon::prelude::*;
@@ -41,14 +41,18 @@ pub(crate) struct Files(BTreeMap<String, Digest>);
 
 impl Files {
   /// Reads the files of the workspace. It leaves out what git ignores, the
-  /// target folders and the file with the records. It also leaves out the
+  /// target folders and the files with the records. It also leaves out the
   /// manifests and the lockfile, unless a rule says that tests read them.
   ///
   /// # Errors
   ///
   /// Returns an error when a file cannot be read.
-  pub fn read(workspace: &Workspace, record_file: &Path) -> Result<Self> {
-    let record_file = std::path::absolute(record_file)?;
+  pub fn read<'a>(
+    workspace: &Workspace,
+    record_files: impl Iterator<Item = &'a PathBuf>,
+  ) -> Result<Self> {
+    let record_files = record_files.map(std::path::absolute);
+    let record_files: HashSet<_> = record_files.collect::<Result<_, _>>()?;
     let mut manifests: HashSet<_> = workspace.manifests().into_iter().collect();
     manifests.insert(workspace.lockfile());
     let mut paths = Vec::new();
@@ -59,7 +63,7 @@ impl Files {
       let name = relative(&workspace.root, entry.path());
       let is_file = entry.file_type().is_some_and(|kind| kind.is_file());
 
-      let is_left_out = entry.path() == record_file
+      let is_left_out = record_files.contains(entry.path())
         || manifests.contains(entry.path())
           && !workspace.settings.has_rule(&name);
 

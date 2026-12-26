@@ -28,4 +28,13 @@ pub(in crate::cli) struct Common {
   /// The folder with one record file for each shard
   #[arg(long, value_name = "FOLDER", conflicts_with = "record_file")]
   pub records: Option<PathBuf>,
+
+  /// Another file with records, such as those of the main branch. A test does
+  /// not run when it passed on the same code in one of the two
+  #[arg(long, value_name = "FILE", conflicts_with = "other_records")]
+  pub other_record_file: Option<PathBuf>,
+
+  /// The folder with the other record file for each shard
+  #[arg(long, value_name = "FOLDER", requires = "records")]
+  pub other_records: Option<PathBuf>,
 }

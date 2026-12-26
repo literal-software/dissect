@@ -11,7 +11,7 @@ use crate::plan::{Bundle, Chunk};
 use crate::project::{Files, Named, TestCode, relative};
 use crate::record::{Snapshot, Trace};
 use crate::report::Words;
-use crate::select::Selection;
+use crate::select::{Selection, combine};
 use crate::timings::{Phase, time};
 
 /// A project after a build, with the tests in it.
@@ -39,6 +39,15 @@ impl Analysis {
       named: &self.named,
       settings: &self.project.workspace.settings,
     }
+  }
+
+  /// Joins the record with that of the other branch. The next run needs only
+  /// the result.
+  pub(super) fn combine_records(&mut self) {
+    let record = std::mem::take(&mut self.project.record);
+    let other = std::mem::take(&mut self.project.other);
+    let tests = &self.tests.active;
+    self.project.record = combine(record, other, self.snapshot(), tests);
   }
 
   /// Compares the build with the record.

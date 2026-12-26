@@ -4,7 +4,6 @@
 
 use std::fs;
 use std::path::Path;
-use std::process::Command;
 
 use crate::support::Project;
 
@@ -28,10 +27,10 @@ fn each_change_selects_every_test_that_it_breaks() {
   project.succeed(&["run"]);
 
   for (change, expected) in CHANGES {
-    apply(&project, change, &[]);
+    project.apply(change, &[]);
     let selected = project.selected();
     let failing = project.failing();
-    apply(&project, change, &["--reverse"]);
+    project.apply(change, &["--reverse"]);
 
     assert!(failing.is_subset(&selected), "{change}: {failing:?}");
     assert_eq!(selected.len(), expected, "{change}: {selected:?}");
@@ -64,18 +63,6 @@ fn each_bug_selects_every_test_that_it_breaks() {
 
   println!("{caught} bugs broke a test, and each such test was selected");
   assert!(caught > 50);
-}
-
-fn apply(project: &Project, change: &str, options: &[&str]) {
-  let status = Command::new("git")
-    .args(["apply", "--unsafe-paths"])
-    .args(options)
-    .arg(format!("changes/{change}.patch"))
-    .current_dir(project.path(""))
-    .env("GIT_CEILING_DIRECTORIES", project.path(".."))
-    .status()
-    .unwrap();
-  assert!(status.success(), "{change} does not apply");
 }
 
 /// A source file with one change that is probably wrong.

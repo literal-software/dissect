@@ -20,6 +20,10 @@ use crate::timings::{Phase, time};
 pub(in crate::cli) fn merge(options: &MergeOptions) -> Result<ExitCode> {
   let bundle = match time(Phase::ReadPlan, || Plan::read(&options.plan))? {
     Plan::UpToDate(tests) => {
+      if let Some(file) = &options.record_file {
+        Record::read(&Bundle::record(&options.plan))?.write(file)?;
+      }
+
       println!("{}", up_to_date(tests));
       return Ok(ExitCode::SUCCESS);
     }
@@ -31,7 +35,8 @@ pub(in crate::cli) fn merge(options: &MergeOptions) -> Result<ExitCode> {
   let verdict = Verdict::of(&bundle, &traces);
 
   // Update the record before the verdict, so a failure loses nothing.
-  let mut record = time(Phase::Record, || Record::read(&record_file))?;
+  let plan_record = Bundle::record(&options.plan);
+  let mut record = time(Phase::Record, || Record::read(&plan_record))?;
   time(Phase::WriteRecord, || {
     record.update(bundle.snapshot(), &bundle.all_tests, traces);
   });

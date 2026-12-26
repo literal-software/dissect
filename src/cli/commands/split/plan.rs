@@ -17,7 +17,7 @@ use crate::timings::{Phase, time};
 
 /// Builds the tests, selects them and writes the plan.
 pub(in crate::cli) fn plan(options: &PlanOptions) -> Result<ExitCode> {
-  let project = Project::open(&options.common)?;
+  let mut project = Project::open(&options.common)?;
   ensure!(
     project.runner() == Runner::Nextest,
     "a plan needs nextest, because cargo test cannot run a part of the tests"
@@ -26,6 +26,7 @@ pub(in crate::cli) fn plan(options: &PlanOptions) -> Result<ExitCode> {
 
   // The record can show without a build that nothing changed.
   if !options.all && project.is_settled() {
+    project.record.write(&Bundle::record(&options.out))?;
     return write_settled(project.record.len(), options);
   }
 
@@ -68,6 +69,10 @@ pub(in crate::cli) fn plan(options: &PlanOptions) -> Result<ExitCode> {
     count(chunks.len(), "part"),
     options.out.display()
   );
+  analysis
+    .project
+    .record
+    .write(&Bundle::record(&options.out))?;
   let bundle = Box::new(analysis.into_bundle(chunks));
   let plan = Plan::Tests(bundle);
   time(Phase::WritePlan, || plan.write(&options.out))?;

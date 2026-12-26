@@ -52,6 +52,19 @@ impl Project {
     fs::write(path, text.replace(before, after)).unwrap();
   }
 
+  /// Applies a change from `demo/changes`.
+  pub fn apply(&self, change: &str, options: &[&str]) {
+    let status = Command::new("git")
+      .args(["apply", "--unsafe-paths"])
+      .args(options)
+      .arg(format!("changes/{change}.patch"))
+      .current_dir(self.path(""))
+      .env("GIT_CEILING_DIRECTORIES", self.path(".."))
+      .status()
+      .unwrap();
+    assert!(status.success(), "{change} does not apply");
+  }
+
   /// Gives every file a new time, as a checkout does.
   pub fn touch(&self) {
     let time = SystemTime::now() + Duration::from_secs(2);

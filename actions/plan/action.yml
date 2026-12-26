@@ -110,22 +110,55 @@ runs:
 
     # One job can make several plans. The record of another name must not
     # stay when this name has none.
-    - shell: bash
+    - id: records
+      shell: bash
       working-directory: ${{ inputs.working-directory }}
-      run: rm -rf dissect-plan dissect-record
+      env:
+        START: dissect-record-${{ runner.os }}-${{ inputs.name }}
+        BASE: ${{ github.base_ref || github.ref_name }}
+        DEFAULT: ${{ github.event.repository.default_branch }}
+      run: |
+        rm -rf dissect-plan dissect-record dissect-other
+        mkdir dissect-other
+        {
+          echo "start=$START-"
+          echo "base=$START-$BASE-"
+          echo "default=$START-$DEFAULT-"
+          echo "own=$START-$GITHUB_REF_NAME-"
+        } >> "$GITHUB_OUTPUT"
 
+    # A pull request has a record of its own and that of the main branch. A
+    # test does not run when it passed on the same code in one of them. The
+    # last key finds the record of an older version, which has no branch.
     - uses: actions/cache/restore@v6
       with:
         path: ${{ inputs.working-directory }}/dissect-record
-        key: dissect-record-${{ runner.os }}-${{ inputs.name }}-${{ github.run_id }}
-        restore-keys: dissect-record-${{ runner.os }}-${{ inputs.name }}-
+        key: ${{ steps.records.outputs.base }}${{ github.run_id }}
+        restore-keys: |
+          ${{ steps.records.outputs.base }}
+          ${{ steps.records.outputs.default }}
+          ${{ steps.records.outputs.start }}
 
+    # GitHub restores a cache only to the path that it comes from.
+    - if: github.event_name == 'pull_request'
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      run: if [ -e dissect-record ]; then mv dissect-record dissect-other/; fi
+
+    - if: github.event_name == 'pull_request'
+      uses: actions/cache/restore@v6
+      with:
+        path: ${{ inputs.working-directory }}/dissect-record
+        key: ${{ steps.records.outputs.own }}${{ github.run_id }}
+        restore-keys: ${{ steps.records.outputs.own }}
+
+    # After a merge, the record of the pull request is the other one.
     - if: github.event_name == 'push'
       shell: bash
       env:
         GH_TOKEN: ${{ github.token }}
         ARTIFACT: dissect-record-${{ runner.os }}-${{ inputs.name }}
-        FOLDER: ${{ inputs.working-directory }}
+        FOLDER: ${{ inputs.working-directory }}/dissect-other
         SCRIPT: ${{ github.action_path }}/find-record.sh
       run: >-
         "$SCRIPT" "$GITHUB_REPOSITORY" "$GITHUB_SHA" "$ARTIFACT" "$FOLDER"
@@ -144,7 +177,9 @@ runs:
         # shellcheck disable=SC2086 # The options are several words.
         "$PROGRAM" dissect plan $OPTIONS $ALL --new-checkout \
           --target-time "$TARGET_TIME" --max-jobs "$MAX_JOBS" \
-          --record-file dissect-record --summary "$GITHUB_STEP_SUMMARY"
+          --record-file dissect-record \
+          --other-record-file dissect-other/dissect-record \
+          --summary "$GITHUB_STEP_SUMMARY"
 
         # The other jobs use the same program.
         cp "$PROGRAM" dissect-plan/
@@ -215,8 +250,8 @@ runs:
       with:
         path: ${{ inputs.working-directory }}/dissect-record
         key: >-
-          dissect-record-${{ runner.os }}-${{ inputs.name }}-${{ github.run_id }}-${{
-          github.run_attempt }}
+          dissect-record-${{ runner.os }}-${{ inputs.name }}-${{ github.ref_name
+          }}-${{ github.run_id }}-${{ github.run_attempt }}
 
     # A merge of the pull request cannot read this cache. It finds the
     # artifact by the head commit.

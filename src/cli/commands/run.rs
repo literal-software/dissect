@@ -19,11 +19,16 @@ const PARTIAL_RUN: &str = "cargo-dissect: The arguments after `--` can leave \
 
 /// Runs the affected tests.
 pub(in crate::cli) fn run(options: &RunOptions) -> Result<ExitCode> {
-  let project = Project::open(&options.common)?;
+  let mut project = Project::open(&options.common)?;
 
   if project.is_settled() {
     let text = up_to_date(project.record.len()) + "\n";
     show(&text, &text, options.summary.as_deref())?;
+
+    if !options.no_record {
+      project.keep_record()?;
+    }
+
     return Ok(ExitCode::SUCCESS);
   }
 

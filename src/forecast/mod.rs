@@ -60,25 +60,28 @@ impl Forecast {
     Self::of(record, record.entries().map(|(_, entry)| entry))
   }
 
-  /// The tests that the difference between a record and the present state
-  /// probably affects.
-  pub fn between(record: &Record, present: &Present<'_>) -> Self {
-    let is_other_build = record.environment != *present.environment
-      || record.dependencies != Some(present.dependencies);
+  /// The tests that the difference between the records and the present state
+  /// probably affects. A test counts when no record matches.
+  pub fn between(
+    record: &Record,
+    other: &Record,
+    present: &Present<'_>,
+  ) -> Self {
+    let here = Affected::new(record, present);
+    let there = Affected::new(other, present);
 
-    // Any function can be different then.
-    if is_other_build {
-      return Self::everything(record);
-    }
+    // The other record cannot replace a failure.
+    let is_affected = |test: &TestId, entry: &Entry| {
+      let matches_there = || {
+        let found = other.entry(test).filter(|_| entry.passed.is_some());
+        found.is_some_and(|it| !there.contains(test, it))
+      };
+      here.contains(test, entry) && !matches_there()
+    };
 
-    let affected = Affected::new(record, present);
     let entries = record.entries();
-    Self::of(
-      record,
-      entries
-        .filter(|(test, entry)| affected.contains(test, entry))
-        .map(|(_, entry)| entry),
-    )
+    let entries = entries.filter(|(test, entry)| is_affected(test, entry));
+    Self::of(record, entries.map(|(_, entry)| entry))
   }
 
   fn of<'a>(record: &Record, entries: impl Iterator<Item = &'a Entry>) -> Self {
@@ -101,6 +104,9 @@ impl Forecast {
 /// The parts of a record that a change concerns.
 struct Affected<'a> {
   present: &'a Present<'a>,
+  /// Whether the record belongs to another compiler or to other packages. Any
+  /// function can be different then.
+  is_other_build: bool,
   ran: RanFiles<'a>,
   changed: HashSet<String>,
 }
@@ -112,6 +118,8 @@ impl<'a> Affected<'a> {
 
     Self {
       present,
+      is_other_build: record.environment != *present.environment
+        || record.dependencies != Some(present.dependencies),
       ran: RanFiles::new(record, present.crates),
       changed: compiled.changes(&now).into_iter().collect(),
     }
@@ -121,6 +129,10 @@ impl<'a> Affected<'a> {
     let Some(passed) = &entry.passed else {
       return true;
     };
+
+    if self.is_other_build {
+      return true;
+    }
 
     let ran = self.ran.of(passed);
 

@@ -143,6 +143,11 @@ impl Record {
     self.tests.is_empty()
   }
 
+  /// Whether a test failed in its last run.
+  pub fn has_failure(&self) -> bool {
+    self.tests.values().any(|entry| entry.passed.is_none())
+  }
+
   /// Takes over the results of a run. `known` holds every test of the
   /// project, so the entries of deleted tests are dropped.
   pub fn update(
@@ -173,6 +178,32 @@ impl Record {
     self.dependencies = Some(snapshot.dependencies);
     self.compile_millis = snapshot.compile_millis;
     self.settled = None;
+  }
+
+  /// Takes the entries of these tests from another record.
+  pub fn adopt<'a>(
+    &mut self,
+    other: &Self,
+    tests: impl Iterator<Item = &'a TestId>,
+  ) {
+    for test in tests {
+      let Some(entry) = other.tests.get(test) else {
+        continue;
+      };
+
+      // The other record has its own numbers for the functions.
+      let mut entry = entry.clone();
+
+      if let Some(passed) = &mut entry.passed {
+        for id in &mut passed.functions {
+          *id = self.versions.insert(other.versions.get(*id).clone());
+        }
+
+        passed.functions.sort_unstable();
+      }
+
+      self.tests.insert(test.clone(), entry);
+    }
   }
 
   fn entry_from(

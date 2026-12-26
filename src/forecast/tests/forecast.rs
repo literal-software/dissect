@@ -8,6 +8,7 @@ use crate::record::{Passed, Version};
 /// one of the stock.
 struct Example {
   record: Record,
+  other: Record,
   environment: Environment,
   settings: Settings,
   named: Named,
@@ -44,6 +45,7 @@ impl Example {
 
     Self {
       record,
+      other: Record::default(),
       environment: Environment::default(),
       settings: Settings::default(),
       named: Named::default(),
@@ -61,7 +63,7 @@ impl Example {
       readable: Readable::new(files, settings, sources, &self.named),
       crates: &[("src/lib.rs".to_owned(), "shop".to_owned())],
     };
-    Forecast::between(&self.record, &present).tests
+    Forecast::between(&self.record, &self.other, &present).tests
   }
 }
 
@@ -95,6 +97,26 @@ fn a_failed_test_counts() {
     .record
     .insert(TestId::new("shop", "total"), Entry::failed(20));
   assert_eq!(example.tests(&files("one", "one"), "packages"), 1);
+}
+
+#[test]
+fn a_test_that_the_other_record_matches_does_not_count() {
+  let mut example = Example::new();
+  let now = files("two", "one");
+  assert_eq!(example.tests(&now, "packages"), 1);
+
+  example.other = Example::new().record;
+  assert_eq!(example.tests(&now, "packages"), 1);
+
+  // The other branch ran its tests after the change.
+  example.other.compiled = files("two", "one");
+  assert_eq!(example.tests(&now, "packages"), 0);
+  assert_eq!(example.tests(&now, "newer"), 2);
+
+  // A failure counts, also when the test passed on the other branch.
+  let total = TestId::new("shop", "total");
+  example.record.insert(total, Entry::failed(20));
+  assert_eq!(example.tests(&now, "packages"), 1);
 }
 
 #[test]

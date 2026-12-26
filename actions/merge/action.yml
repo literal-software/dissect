@@ -31,12 +31,7 @@ runs:
         path: ${{ inputs.working-directory }}/dissect-plan
         merge-multiple: true
 
-    - uses: actions/cache/restore@v6
-      with:
-        path: ${{ inputs.working-directory }}/dissect-record
-        key: dissect-record-${{ runner.os }}-${{ inputs.name }}-${{ github.run_id }}
-        restore-keys: dissect-record-${{ runner.os }}-${{ inputs.name }}-
-
+    # The plan has the record of the earlier runs.
     - shell: bash
       working-directory: ${{ inputs.working-directory }}
       run: |
@@ -51,8 +46,8 @@ runs:
       with:
         path: ${{ inputs.working-directory }}/dissect-record
         key: >-
-          dissect-record-${{ runner.os }}-${{ inputs.name }}-${{ github.run_id }}-${{
-          github.run_attempt }}
+          dissect-record-${{ runner.os }}-${{ inputs.name }}-${{ github.ref_name
+          }}-${{ github.run_id }}-${{ github.run_attempt }}
 
     # A merge of the pull request cannot read this cache. It finds the
     # artifact by the head commit.

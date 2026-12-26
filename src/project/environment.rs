@@ -57,6 +57,13 @@ impl Environment {
     Ok(Self(parts))
   }
 
+  /// An environment with only a compiler.
+  #[cfg(test)]
+  pub fn with_compiler(version: &str) -> Self {
+    let part = ("the Rust compiler".to_owned(), version.to_owned());
+    Self(BTreeMap::from([part]))
+  }
+
   /// The names of the parts that differ.
   pub fn changes<'a>(&'a self, other: &'a Self) -> Vec<&'a str> {
     let names = self.0.keys().chain(other.0.keys());
