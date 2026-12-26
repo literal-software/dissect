@@ -88,7 +88,7 @@ fn a_function_without_code_is_listed() {
 }
 
 #[test]
-fn the_text_and_the_json_agree() {
+fn the_text_the_json_and_a_limit_agree() {
   let project = Project::new();
   append(&project, CART, REFUND);
   project.succeed(&["run"]);
@@ -112,18 +112,11 @@ fn the_text_and_the_json_agree() {
        1 of {total} functions ran in no recorded test\n"
     )
   );
-}
 
-#[test]
-fn a_text_limits_the_functions_to_a_path_or_a_file() {
-  let project = Project::new();
-  append(&project, CART, REFUND);
-  project.succeed(&["run"]);
-
-  let all = json(&project, &[])["total"].as_u64().unwrap();
+  // A text limits the functions to a file or to a path.
   let cart = json(&project, &["src/cart.rs"]);
   assert_eq!(cart["untested"], 1);
-  assert!(cart["total"].as_u64().unwrap() < all);
+  assert!(cart["total"].as_u64().unwrap() < total);
 
   assert_eq!(json(&project, &["shop::receipt"])["untested"], 0);
   assert_eq!(
