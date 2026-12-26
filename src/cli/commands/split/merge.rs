@@ -14,10 +14,11 @@ use crate::record::{Record, Trace};
 use crate::report::up_to_date;
 use crate::select::Selection;
 use crate::storage;
+use crate::timings::{Phase, time};
 
 /// Merges the results of all parts into the record.
 pub(in crate::cli) fn merge(options: &MergeOptions) -> Result<ExitCode> {
-  let bundle = match Plan::read(&options.plan)? {
+  let bundle = match time(Phase::ReadPlan, || Plan::read(&options.plan))? {
     Plan::UpToDate(tests) => {
       println!("{}", up_to_date(tests));
       return Ok(ExitCode::SUCCESS);
@@ -30,10 +31,12 @@ pub(in crate::cli) fn merge(options: &MergeOptions) -> Result<ExitCode> {
   let verdict = Verdict::of(&bundle, &traces);
 
   // Update the record before the verdict, so a failure loses nothing.
-  let mut record = Record::read(&record_file)?;
-  record.update(bundle.snapshot(), &bundle.all_tests, traces);
+  let mut record = time(Phase::Record, || Record::read(&record_file))?;
+  time(Phase::WriteRecord, || {
+    record.update(bundle.snapshot(), &bundle.all_tests, traces);
+  });
   record.settled = is_complete(&record, &bundle).then_some(bundle.state);
-  record.write(&record_file)?;
+  time(Phase::WriteRecord, || record.write(&record_file))?;
 
   verdict.print();
   Ok(verdict.exit_code())
@@ -42,14 +45,19 @@ pub(in crate::cli) fn merge(options: &MergeOptions) -> Result<ExitCode> {
 fn record_file(options: &MergeOptions, bundle: &Bundle) -> Result<PathBuf> {
   match &options.record_file {
     Some(file) => Ok(file.clone()),
-    None => Ok(Workspace::find_alone(&bundle.options)?.record_file()),
+    None => {
+      let find = || Workspace::find_alone(&bundle.options);
+      Ok(time(Phase::Workspace, find)?.record_file())
+    }
   }
 }
 
 /// Whether every test has passed on the state of the plan.
 fn is_complete(record: &Record, bundle: &Bundle) -> bool {
   let active = &bundle.active_tests;
-  let selection = Selection::between(record, bundle.snapshot(), active);
+  let selection = time(Phase::Selection, || {
+    Selection::between(record, bundle.snapshot(), active)
+  });
   selection.selected().is_empty()
 }
 

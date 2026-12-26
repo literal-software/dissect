@@ -13,6 +13,7 @@ use crate::plan::{Bundle, Chunk, Limits, Plan, split};
 use crate::project::{Runner, mark_generated};
 use crate::report::{Summary, count, up_to_date};
 use crate::select::Selection;
+use crate::timings::{Phase, time};
 
 /// Builds the tests, selects them and writes the plan.
 pub(in crate::cli) fn plan(options: &PlanOptions) -> Result<ExitCode> {
@@ -53,7 +54,8 @@ pub(in crate::cli) fn plan(options: &PlanOptions) -> Result<ExitCode> {
   if !chunks.is_empty() {
     let execution = analysis.project.execution(&[]);
     let file = Bundle::archive(&options.out);
-    archive(execution, &file, &selection.selected())?;
+    let selected = selection.selected();
+    time(Phase::Pack, || archive(execution, &file, &selected))?;
   }
 
   // The folder of the build goes to the next run.
@@ -67,7 +69,8 @@ pub(in crate::cli) fn plan(options: &PlanOptions) -> Result<ExitCode> {
     options.out.display()
   );
   let bundle = Box::new(analysis.into_bundle(chunks));
-  Plan::Tests(bundle).write(&options.out)?;
+  let plan = Plan::Tests(bundle);
+  time(Phase::WritePlan, || plan.write(&options.out))?;
   Ok(ExitCode::SUCCESS)
 }
 
@@ -75,7 +78,8 @@ pub(in crate::cli) fn plan(options: &PlanOptions) -> Result<ExitCode> {
 fn write_settled(tests: usize, options: &PlanOptions) -> Result<ExitCode> {
   let text = up_to_date(tests) + "\n";
   show(&text, &text, options.summary.as_deref())?;
-  Plan::UpToDate(tests).write(&options.out)?;
+  let plan = Plan::UpToDate(tests);
+  time(Phase::WritePlan, || plan.write(&options.out))?;
   Ok(ExitCode::SUCCESS)
 }
 

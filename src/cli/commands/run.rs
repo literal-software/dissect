@@ -11,6 +11,7 @@ use crate::cli::state::{Analysis, Project};
 use crate::process::exit_code;
 use crate::report::{Summary, up_to_date};
 use crate::select::Selection;
+use crate::timings::{Phase, time};
 
 /// Says why the record has no results of a run.
 const PARTIAL_RUN: &str = "cargo-dissect: The arguments after `--` can leave \
@@ -64,7 +65,9 @@ fn execute(
     // the tests that ended.
     ctrlc::set_handler(|| {})?;
     let execution = analysis.project.execution(arguments);
-    let finished = execution.run(&analysis.build.programs, &selected)?;
+    let finished = time(Phase::TestRun, || {
+      execution.run(&analysis.build.programs, &selected)
+    })?;
     traces = finished.traces;
     code = exit_code(finished.status);
 

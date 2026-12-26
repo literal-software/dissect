@@ -1,7 +1,7 @@
 //! The state before a build: the project and its record.
 
 use std::collections::{BTreeSet, HashSet};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use anyhow::Result;
 
@@ -17,6 +17,7 @@ use crate::project::{
   add_declared, mark_generated,
 };
 use crate::record::{Record, TestId};
+use crate::timings::{Phase, time};
 
 /// A project and its record, before a build.
 pub(in crate::cli) struct Project {
@@ -32,7 +33,8 @@ pub(in crate::cli) struct Project {
 impl Project {
   /// Reads the project of the current folder.
   pub fn open(common: &Common) -> Result<Self> {
-    let workspace = Workspace::find(&common.build)?;
+    let find = || Workspace::find(&common.build);
+    let workspace = time(Phase::Workspace, find)?;
     let record_file = record_file(common, &workspace, common.build.shard);
 
     // The records are no files of the project.
@@ -41,10 +43,14 @@ impl Project {
     }
 
     Ok(Self {
-      record: Record::read(&record_file)?,
-      environment: Environment::read(&workspace)?,
-      dependencies: Dependencies::read(&workspace)?,
-      files: Files::read(&workspace, &record_file)?,
+      record: read_record(&record_file)?,
+      environment: time(Phase::Environment, || Environment::read(&workspace))?,
+      dependencies: time(Phase::Dependencies, || {
+        Dependencies::read(&workspace)
+      })?,
+      files: time(Phase::ProjectFiles, || {
+        Files::read(&workspace, &record_file)
+      })?,
       record_file,
       common: common.clone(),
       workspace,
@@ -55,13 +61,17 @@ impl Project {
   pub fn take(&mut self, shard: Shard) -> Result<()> {
     self.workspace.take(shard, &self.common.build)?;
     self.record_file = record_file(&self.common, &self.workspace, Some(shard));
-    self.record = Record::read(&self.record_file)?;
+    self.record = read_record(&self.record_file)?;
     Ok(())
   }
 
   /// Whether every test passed on exactly this state of the project. Then no
   /// build is needed.
   pub fn is_settled(&self) -> bool {
+    time(Phase::Changes, || self.has_settled_state())
+  }
+
+  fn has_settled_state(&self) -> bool {
     let settings = &self.workspace.settings;
     let sources = self.known_sources();
     let is_compiled = |path: &str| self.record.compiled.contains(path);
@@ -80,6 +90,10 @@ impl Project {
 
   /// Estimates what a run has to do, without a build.
   pub fn forecast(&self) -> Result<Forecast> {
+    time(Phase::Estimate, || self.estimate())
+  }
+
+  fn estimate(&self) -> Result<Forecast> {
     let settings = &self.workspace.settings;
     let sources = self.known_sources();
     let files = self.files.relevant(settings, &sources);
@@ -152,10 +166,13 @@ impl Project {
   /// Builds the tests and lists them.
   pub fn analyze(self) -> Result<Analysis> {
     let build = self.compile()?;
-    let tests = self.execution(&[]).list(&build.programs)?;
+    let list = || self.execution(&[]).list(&build.programs);
+    let tests = time(Phase::List, list)?;
     let settings = &self.workspace.settings;
     let relevant = self.files.relevant(settings, &build.sources);
-    let named = Named::read(&self.workspace, &build.sources)?;
+    let named = time(Phase::NamedFiles, || {
+      Named::read(&self.workspace, &build.sources)
+    })?;
 
     Ok(Analysis {
       project: self,
@@ -196,6 +213,10 @@ impl Project {
        {contents:?} {scope:?}"
     ))
   }
+}
+
+fn read_record(file: &Path) -> Result<Record> {
+  time(Phase::Record, || Record::read(file))
 }
 
 /// The options name the file, or a folder with one file for each shard.
