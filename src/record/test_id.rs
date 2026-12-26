@@ -4,8 +4,13 @@ use std::fmt;
 
 use serde::{Deserialize, Serialize};
 
-/// The test name that stands for all tests of a program.
+/// The test name that stands for all tests of a program that run without an
+/// option.
 const WHOLE_PROGRAM: &str = "*";
+
+/// The test name that stands for all tests of a program, with the ignored
+/// ones.
+const WITH_IGNORED: &str = "* with ignored";
 
 /// A test, or all tests of a program when the runner cannot separate them.
 #[derive(
@@ -33,9 +38,20 @@ impl TestId {
     program.split_once("::").map_or(program, |it| it.0)
   }
 
-  /// All tests of a program.
-  pub fn whole(program: &str) -> Self {
-    Self::new(program, WHOLE_PROGRAM)
+  /// All tests of a program. A run with the ignored tests has a name of its
+  /// own, because a run without them says nothing about them.
+  pub fn whole(program: &str, with_ignored: bool) -> Self {
+    if with_ignored {
+      Self::new(program, WITH_IGNORED)
+    } else {
+      Self::new(program, WHOLE_PROGRAM)
+    }
+  }
+
+  /// Whether this is all tests of a program. The name of a single test
+  /// cannot start with `*`.
+  pub fn is_whole(&self) -> bool {
+    self.name.starts_with(WHOLE_PROGRAM)
   }
 }
 

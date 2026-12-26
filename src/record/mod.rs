@@ -50,17 +50,24 @@ pub(crate) struct Record {
 }
 
 impl Record {
-  /// Reads a record. A missing file and one of another version of this
-  /// program give an empty record.
+  /// Reads a record. A missing file gives an empty record. A file that is
+  /// damaged or from another version does too, because a record without an
+  /// entry can only select more tests.
   ///
   /// # Errors
   ///
-  /// Returns an error when the file is damaged.
+  /// Returns an error when the file exists and cannot be read.
   pub fn read(path: &Path) -> Result<Self> {
-    if path.exists() {
-      stored::read(path)
-    } else {
-      Ok(Self::default())
+    if !path.exists() {
+      return Ok(Self::default());
+    }
+
+    match stored::read(path) {
+      Err(error) if stored::is_unusable(&error) => {
+        eprintln!("warning: {error}. Every test without a new result runs.");
+        Ok(Self::default())
+      }
+      result => result,
     }
   }
 
@@ -81,6 +88,43 @@ impl Record {
   /// Every test with its entry.
   pub fn entries(&self) -> impl Iterator<Item = (&TestId, &Entry)> {
     self.tests.iter()
+  }
+
+  /// Every test that passed in its last run, with what it used.
+  pub fn passed(&self) -> impl Iterator<Item = (&TestId, &Passed)> {
+    let entries = self.tests.iter();
+    entries.filter_map(|(test, it)| Some((test, it.passed.as_ref()?)))
+  }
+
+  /// The readable paths of the functions that a test ran. Several functions,
+  /// such as the methods of two similar `impl` blocks, can share a path.
+  pub fn functions_of(&self, passed: &Passed) -> BTreeSet<&str> {
+    let functions = passed.functions.iter();
+    functions
+      .map(|id| self.versions.get(*id).readable.as_str())
+      .collect()
+  }
+
+  /// The tests that ran each function whose readable path contains the text.
+  pub fn tests_by_function(
+    &self,
+    text: &str,
+  ) -> BTreeMap<&str, BTreeSet<&TestId>> {
+    let versions = self.versions.all().iter();
+    let matches: Vec<_> =
+      versions.map(|it| it.readable.contains(text)).collect();
+    let mut found: BTreeMap<_, BTreeSet<_>> = BTreeMap::new();
+
+    for (test, passed) in self.passed() {
+      for id in &passed.functions {
+        if matches[*id as usize] {
+          let name = self.versions.get(*id).readable.as_str();
+          found.entry(name).or_default().insert(test);
+        }
+      }
+    }
+
+    found
   }
 
   /// Sets the entry of a test.

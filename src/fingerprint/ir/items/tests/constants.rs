@@ -50,34 +50,82 @@ fn a_nested_constant_reaches_its_user() {
   assert_ne!(nested("ab"), nested("cd"));
 }
 
+const FILE: &str =
+  "@alloc_1 = private unnamed_addr constant [10 x i8] c\"src/lib.rs\", align 1";
+
+/// The value of a panic position in `FILE`, at a line of one byte.
+fn position(line: &str) -> String {
+  format!(
+    "<{{ ptr, [16 x i8] }}> <{{ ptr @alloc_1, [16 x i8] \
+     c\"\\0A\\00\\00\\00\\00\\00\\00\\00{line}\\00\\00\\00\\05\\00\\00\\00\" }}>"
+  )
+}
+
 #[test]
-fn a_panic_location_has_no_effect() {
+fn a_panic_position_has_no_effect() {
   let at_line = |line: &str| {
-    user_of(&[
-      "@file = private constant [10 x i8] c\"src/lib.rs\"",
-      &format!(
-        "@item = private constant <{{ ptr, [16 x i8] }}> \
-         <{{ ptr @file, [16 x i8] c\"{line}\" }}>"
-      ),
-    ])
+    let position = position(line);
+    let item = format!(
+      "@item = private unnamed_addr constant {position}, align 8, !guid !4"
+    );
+    user_of(&[FILE, &item])
   };
 
   assert_eq!(at_line("\\0A"), at_line("\\0B"));
 }
 
 #[test]
-fn a_pair_that_is_no_panic_location_counts() {
-  let with_bytes = |bytes: &str| {
-    user_of(&[
-      "@file = private constant [5 x i8] c\"hello\"",
-      &format!(
-        "@item = private constant <{{ ptr, [16 x i8] }}> \
-         <{{ ptr @file, [16 x i8] c\"{bytes}\" }}>"
-      ),
-    ])
+fn a_static_with_the_layout_of_a_panic_position_counts() {
+  let digest = |name: &str, linkage: &str, line: &str| {
+    let position = position(line);
+    let item = format!("@{name} = {linkage}constant {position}, align 8");
+    constants(&[FILE, &item]).definitions()[0].digest
   };
 
-  assert_ne!(with_bytes("\\0A"), with_bytes("\\0B"));
+  let name = "_RNvC3app5LIMIT";
+
+  for linkage in ["", "local_unnamed_addr ", "internal unnamed_addr "] {
+    let ten = digest(name, linkage, "\\0A");
+    assert_ne!(ten, digest(name, linkage, "\\0B"), "{linkage}");
+  }
+}
+
+#[test]
+fn a_local_static_without_a_mangled_name_counts() {
+  let with_line = |line: &str| {
+    let position = position(line);
+    let item = format!("@item = internal unnamed_addr constant {position}");
+    user_of(&[FILE, &item])
+  };
+
+  assert_ne!(with_line("\\0A"), with_line("\\0B"));
+}
+
+#[test]
+fn a_constant_that_contains_a_panic_position_counts() {
+  let with_line = |line: &str| {
+    let position = position(line);
+    let item = format!(
+      "@item = private unnamed_addr constant \
+       <{{ <{{ ptr, [16 x i8] }}>, i64 }}> <{{ {position}, i64 5 }}>, align 8"
+    );
+    user_of(&[FILE, &item])
+  };
+
+  assert_ne!(with_line("\\0A"), with_line("\\0B"));
+}
+
+#[test]
+fn a_pair_that_is_no_panic_position_counts() {
+  let file = FILE.replace("src/lib.rs", "some words");
+
+  let with_line = |line: &str| {
+    let position = position(line);
+    let item = format!("@item = private unnamed_addr constant {position}");
+    user_of(&[&file, &item])
+  };
+
+  assert_ne!(with_line("\\0A"), with_line("\\0B"));
 }
 
 #[test]
@@ -128,4 +176,15 @@ fn the_globals_of_the_coverage_are_skipped() {
   ]);
 
   assert!(module.definitions().is_empty());
+}
+
+#[test]
+fn the_global_for_a_debugger_is_skipped() {
+  let scripts = concat!(
+    "@__rustc_debug_gdb_scripts_section__ = linkonce_odr unnamed_addr ",
+    "constant [34 x i8] c\"\\01gdb_load_rust_pretty_printers.py\\00\", ",
+    "section \".debug_gdb_scripts\", align 1",
+  );
+
+  assert!(constants(&[scripts]).definitions().is_empty());
 }

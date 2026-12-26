@@ -11,14 +11,16 @@
 //!    each of them ran, and the record takes that over.
 //!
 //! `plan` splits step 5 over several machines, and `forecast` estimates before
-//! step 2 how many of them a change needs. `report` writes the
-//! results for people, and `cli` joins everything into commands.
+//! step 2 how many of them a change needs. `coverage` finds the functions of
+//! step 3 that are in no record. `report` writes the results for people, and
+//! `cli` joins everything into commands.
 //!
 //! Cargo also starts this program in place of rustc, and as the runner of
 //! each test program. `start` finds out which part the program has.
 
 mod cli;
 mod compile;
+mod coverage;
 mod execute;
 mod fingerprint;
 mod forecast;
@@ -30,6 +32,7 @@ mod record;
 mod report;
 mod select;
 mod storage;
+mod timings;
 
 use std::ffi::OsString;
 use std::process::ExitCode;

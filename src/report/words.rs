@@ -4,6 +4,10 @@ use crate::fingerprint::Index;
 use crate::record::{Record, Version};
 use crate::select::{Cause, Reason};
 
+/// The answer of a command that reads an empty record.
+pub(super) const NO_RECORD: &str =
+  "No record exists yet. `cargo dissect run` makes one\n";
+
 /// Describes the reasons of one selection.
 #[derive(Clone, Copy)]
 pub(crate) struct Words<'a> {
@@ -87,6 +91,24 @@ pub(crate) fn count(number: usize, noun: &str) -> String {
 
   let plural = if number == 1 { "" } else { "s" };
   format!("{text} {noun}{plural}")
+}
+
+/// A time that a person reads, such as `340 ms`, `1.2 s` or `2 min 5 s`.
+pub(super) fn time(millis: u64) -> String {
+  // Round before the choice of the unit, so that no text is `60.0 s`.
+  let tenths = (millis + 50) / 100;
+  let seconds = (millis + 500) / 1_000;
+  let minutes = (millis + 30_000) / 60_000;
+
+  if millis < 1_000 {
+    format!("{millis} ms")
+  } else if tenths < 600 {
+    format!("{}.{} s", tenths / 10, tenths % 10)
+  } else if seconds < 3_600 {
+    format!("{} min {} s", seconds / 60, seconds % 60)
+  } else {
+    format!("{} h {} min", minutes / 60, minutes % 60)
+  }
 }
 
 #[cfg(test)]

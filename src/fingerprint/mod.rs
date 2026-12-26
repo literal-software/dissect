@@ -15,4 +15,6 @@ pub(crate) use digest::{Digest, Hasher};
 #[cfg(test)]
 pub(crate) use index::reference_of;
 pub(crate) use index::{Function, Index};
-pub(crate) use summary::{Definition, Role, SourceLine, Summary};
+pub(crate) use summary::{
+  Definition, Names, Role, SourceLine, Summary, Uncalled,
+};

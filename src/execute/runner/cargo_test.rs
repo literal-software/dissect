@@ -15,15 +15,18 @@ use crate::execute::session::{ProgramTask, Session, Task};
 use crate::project::Workspace;
 use crate::record::TestId;
 
-/// One entry for each test program.
-pub(super) fn list(programs: &[Program]) -> Tests {
-  let all: BTreeSet<_> = programs
-    .iter()
-    .map(|program| TestId::whole(&program.id))
-    .collect();
+/// Two entries for each test program: one without the ignored tests and one
+/// with them. A full run fills only the one that the options ask for, and
+/// the other one stays in the record.
+pub(super) fn list(programs: &[Program], with_ignored: bool) -> Tests {
+  let entries = |with_ignored| {
+    let ids = programs.iter().map(|it| it.id.as_str());
+    ids.map(move |id| TestId::whole(id, with_ignored))
+  };
+
   Tests {
-    active: all.clone(),
-    all,
+    all: entries(false).chain(entries(true)).collect(),
+    active: entries(with_ignored).collect(),
   }
 }
 
@@ -46,10 +49,12 @@ pub(super) fn run(
   let tasks = programs
     .iter()
     .map(|program| {
-      let selected = selected.contains(&TestId::whole(&program.id));
+      let with_ignored = execution.include_ignored;
+      let test = TestId::whole(&program.id, with_ignored);
       let task = ProgramTask {
         id: program.id.clone(),
-        selected,
+        selected: selected.contains(&test),
+        with_ignored,
       };
       (program.path.clone(), task)
     })
@@ -76,3 +81,7 @@ pub(super) fn run(
     traces: session.traces()?,
   })
 }
+
+#[cfg(test)]
+#[path = "tests/cargo_test.rs"]
+mod tests;

@@ -20,7 +20,7 @@ pub(super) struct Project {
 
 impl Project {
   pub fn new(functions: &[(&str, &str)]) -> Self {
-    let definitions = functions
+    let definitions: Vec<_> = functions
       .iter()
       .map(|(name, code)| Definition {
         symbol: (*name).to_owned(),
@@ -30,12 +30,7 @@ impl Project {
         source: None,
       })
       .collect();
-    let summary = Summary {
-      definitions,
-      unit: String::new(),
-      sources: Vec::new(),
-      millis: 0,
-    };
+    let summary = Summary::of(&definitions);
 
     Self {
       index: Index::new(vec![summary], &Dependencies::default()),

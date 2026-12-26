@@ -6,14 +6,17 @@
 
 mod components;
 mod items;
+mod joined;
 mod outside;
+mod visits;
 
 use std::collections::{BTreeMap, HashMap};
 
 use md5::{Digest as _, Md5};
+use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
 
-use super::{Digest, Role, SourceLine, Summary, symbol};
+use super::{Digest, Role, SourceLine, Summary, Uncalled, symbol};
 use crate::project::Dependencies;
 use items::Items;
 
@@ -24,6 +27,10 @@ pub(crate) type FunctionId = u32;
 #[derive(Debug, Default, Serialize, Deserialize)]
 pub(crate) struct Index {
   functions: Vec<Function>,
+  /// The functions without code. No test can run them, so only the machine
+  /// that built the tests has them.
+  #[serde(skip)]
+  uncalled: Vec<Function>,
   /// The profile runtime names a function by a hash of its mangled name.
   by_reference: HashMap<u64, FunctionId>,
   by_name: HashMap<String, FunctionId>,
@@ -54,19 +61,20 @@ pub(crate) struct Function {
 
 impl Index {
   /// Joins the crates of a build with the crates that they depend on.
-  pub fn new(summaries: Vec<Summary>, dependencies: &Dependencies) -> Self {
+  pub fn new(mut summaries: Vec<Summary>, dependencies: &Dependencies) -> Self {
+    let uncalled = take_uncalled(&mut summaries);
     let items = Items::collect(summaries, dependencies);
     let reach = items.reach();
     let mut index = Self {
       startup: items.startup(&reach),
       silent: items.silent_of_workspace(),
+      uncalled,
       ..Self::default()
     };
 
-    for node in 0..items.nodes.len() {
-      if items.nodes[node].role == Role::Counted {
-        index.insert(&items, &reach, node);
-      }
+    for (function, reference) in counted_functions(&items, &reach) {
+      let id = index.insert_function(function);
+      index.by_reference.insert(reference, id);
     }
 
     index
@@ -74,7 +82,9 @@ impl Index {
 
   /// Excludes the functions whose first line passes the test.
   pub fn ignore(&mut self, is_ignored: impl Fn(&SourceLine) -> bool) {
-    for function in &mut self.functions {
+    let functions = self.functions.iter_mut();
+
+    for function in functions.chain(&mut self.uncalled) {
       function.ignored = function.source.as_ref().is_some_and(&is_ignored);
     }
   }
@@ -94,6 +104,17 @@ impl Index {
     &self.functions[id as usize]
   }
 
+  /// Every function, in the order of its position.
+  pub fn functions(&self) -> &[Function] {
+    &self.functions
+  }
+
+  /// The functions that have no code in at least one crate of the build,
+  /// because nothing calls them there. Another crate can have their code.
+  pub fn uncalled(&self) -> &[Function] {
+    &self.uncalled
+  }
+
   /// The hash of the code that can run before `main`.
   pub fn startup(&self) -> Digest {
     self.startup
@@ -102,22 +123,6 @@ impl Index {
   /// The uncounted items of the workspace.
   pub fn silent(&self) -> &BTreeMap<String, Digest> {
     &self.silent
-  }
-
-  fn insert(&mut self, items: &Items, reach: &[Digest], node: usize) {
-    let item = &items.nodes[node];
-    let function = Function {
-      name: symbol::normalize(&item.symbol).into_owned(),
-      readable: symbol::readable(&item.symbol),
-      own: item.digest,
-      digest: reach[node],
-      source: item.source.clone(),
-      silent: items.silent_reached_from(node),
-      ignored: false,
-    };
-
-    let id = self.insert_function(function);
-    self.by_reference.insert(reference_of(&item.symbol), id);
   }
 
   /// Two crates can define the same name, such as a library and its test
@@ -138,6 +143,60 @@ impl Index {
     self.by_name.insert(function.name.clone(), id);
     self.functions.push(function);
     id
+  }
+}
+
+/// The counted functions in the order of their items, each with the hash by
+/// which a profile names it.
+fn counted_functions(items: &Items, reach: &[Digest]) -> Vec<(Function, u64)> {
+  let nodes = 0..items.nodes.len();
+  let is_counted = |node: &usize| items.nodes[*node].role == Role::Counted;
+  let counted: Vec<_> = nodes.filter(is_counted).collect();
+
+  counted
+    .par_iter()
+    .map_init(
+      || items.visits(),
+      |visits, &node| {
+        let item = &items.nodes[node];
+        let symbol = items.symbol(node);
+        let function = Function {
+          name: symbol::normalize(symbol).into_owned(),
+          readable: symbol::readable(symbol),
+          own: item.digest,
+          digest: reach[node],
+          source: item.source.clone(),
+          silent: items.silent_reached_from(node, visits),
+          ignored: false,
+        };
+
+        (function, reference_of(symbol))
+      },
+    )
+    .collect()
+}
+
+/// Removes the functions without code from the summaries. They change the
+/// digest of no other item.
+fn take_uncalled(summaries: &mut [Summary]) -> Vec<Function> {
+  let taken = summaries
+    .iter_mut()
+    .flat_map(|summary| std::mem::take(&mut summary.uncalled));
+
+  taken.map(without_code).collect()
+}
+
+fn without_code(function: Uncalled) -> Function {
+  let digest = Digest::of("");
+
+  Function {
+    name: symbol::normalize(&function.symbol).into_owned(),
+    readable: symbol::readable(&function.symbol),
+    own: digest,
+    digest,
+    source: function.source,
+    silent: Vec::new(),
+    ignored: false,
   }
 }
 

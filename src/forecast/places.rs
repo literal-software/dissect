@@ -5,6 +5,8 @@
 
 use std::collections::HashMap;
 
+use crate::record::{Passed, Record};
+
 /// The source files by the path of their module, such as `shop::cart`.
 pub(super) struct Places<'a>(HashMap<String, &'a str>);
 
@@ -37,6 +39,29 @@ impl<'a> Places<'a> {
 
       path = path.rsplit_once("::")?.0;
     }
+  }
+}
+
+/// The source file of each version in a record, where the name shows it.
+pub(super) struct RanFiles<'a>(Vec<Option<&'a str>>);
+
+impl<'a> RanFiles<'a> {
+  /// Finds the file of each version.
+  pub fn new(record: &'a Record, crates: &[(String, String)]) -> Self {
+    let places = Places::new(crates, record.compiled.paths());
+    let versions = record.versions.all().iter();
+    Self(versions.map(|it| places.file_of(&it.readable)).collect())
+  }
+
+  /// The source files of the functions that a test ran.
+  pub fn of(&self, passed: &Passed) -> Vec<&'a str> {
+    let functions = passed.functions.iter();
+    let mut files: Vec<_> =
+      functions.filter_map(|it| self.0[*it as usize]).collect();
+
+    files.sort_unstable();
+    files.dedup();
+    files
   }
 }
 

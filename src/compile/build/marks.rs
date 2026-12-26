@@ -10,8 +10,7 @@ use std::path::Path;
 use rayon::prelude::*;
 
 use crate::fingerprint::SourceLine;
-
-const MARK: &str = "// dissect: ignore";
+use crate::project::{MARK, items_after};
 
 /// The marked lines of the source files.
 #[derive(Debug, Default)]
@@ -43,38 +42,7 @@ impl Marks {
 
 /// The lines of the marked items, from 1.
 fn marked_items(text: &str) -> Vec<RangeInclusive<usize>> {
-  let lines: Vec<_> = text.lines().collect();
-  let marks = lines.iter().enumerate().filter(|(_, it)| it.trim() == MARK);
-
-  marks
-    .filter_map(|(mark, line)| {
-      let end = end_of_item(&lines[mark + 1..], indentation(line))?;
-      Some(mark + 1..=mark + 2 + end)
-    })
-    .collect()
-}
-
-/// The position of the last line of the item that comes next. rustfmt gives
-/// the closing brace the indentation of the item.
-fn end_of_item(lines: &[&str], item: usize) -> Option<usize> {
-  let start = lines.iter().position(|it| starts_item(it.trim()))?;
-  let first = lines[start].trim_end();
-
-  if first.ends_with(['}', ';']) {
-    return Some(start);
-  }
-
-  let ends = |it: &&str| indentation(it) == item && it.trim().starts_with('}');
-  lines[start..].iter().position(ends).map(|end| start + end)
-}
-
-/// Comments and attributes can come before the item.
-fn starts_item(line: &str) -> bool {
-  !line.is_empty() && !line.starts_with("//") && !line.starts_with('#')
-}
-
-fn indentation(line: &str) -> usize {
-  line.len() - line.trim_start().len()
+  items_after(text, |line| line == MARK)
 }
 
 #[cfg(test)]

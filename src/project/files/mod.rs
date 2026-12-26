@@ -3,10 +3,13 @@
 //! A compiled file needs no entry here: the fingerprints cover it. Another
 //! file counts when the source code names it or when a setting asks for it.
 
+mod items;
+mod marks;
 mod modules;
 mod named;
 mod path;
 mod readable;
+mod test_code;
 mod walk;
 
 use std::collections::{BTreeMap, HashSet};
@@ -16,11 +19,15 @@ use anyhow::{Context, Result};
 use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
 
+pub(crate) use items::items_after;
+pub(crate) use marks::MARK;
+pub(super) use marks::has_mark;
 pub(crate) use modules::add_declared;
 pub(crate) use named::Named;
 use named::Naming;
 pub(crate) use path::relative;
 pub(crate) use readable::Readable;
+pub(crate) use test_code::TestCode;
 pub(super) use walk::is_generated;
 pub(crate) use walk::{mark_generated, source_files};
 
@@ -58,7 +65,7 @@ impl Files {
 
       let is_left_out = record_files.contains(entry.path())
         || manifests.contains(entry.path())
-          && !has_rule(&workspace.settings, &name);
+          && !workspace.settings.has_rule(&name);
 
       if is_file && !is_left_out {
         paths.push((name, entry.into_path()));
@@ -89,7 +96,7 @@ impl Files {
     compiled: &HashSet<String>,
   ) -> Self {
     let is_relevant =
-      |path: &str| compiled.contains(path) || !is_ignored(settings, path);
+      |path: &str| compiled.contains(path) || !settings.ignores(path);
 
     self.only(is_relevant)
   }
@@ -103,7 +110,7 @@ impl Files {
     is_compiled: impl Fn(&str) -> bool,
   ) -> Self {
     self.only(|path| {
-      !sources.contains(path) || is_compiled(path) || has_rule(settings, path)
+      !sources.contains(path) || is_compiled(path) || settings.has_rule(path)
     })
   }
 
@@ -153,17 +160,6 @@ impl FromIterator<(String, Digest)> for Files {
   fn from_iter<T: IntoIterator<Item = (String, Digest)>>(files: T) -> Self {
     Self(files.into_iter().collect())
   }
-}
-
-/// A file that the settings ask for is never ignored.
-fn is_ignored(settings: &Settings, path: &str) -> bool {
-  let is_wanted = has_rule(settings, path) || settings.watch.match_path(path);
-  !is_wanted && settings.ignore.match_path(path)
-}
-
-fn has_rule(settings: &Settings, path: &str) -> bool {
-  let mut rules = settings.files.iter();
-  rules.any(|rule| rule.paths.match_path(path))
 }
 
 #[cfg(test)]

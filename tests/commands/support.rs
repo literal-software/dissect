@@ -1,6 +1,6 @@
 //! A copy of the sample project that a test can change.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
@@ -69,6 +69,11 @@ impl Project {
   pub fn touch(&self) {
     let time = SystemTime::now() + Duration::from_secs(2);
     touch(self.folder.path(), time);
+  }
+
+  /// Every file of the build with the time of its last change.
+  pub fn built_files(&self) -> BTreeMap<PathBuf, SystemTime> {
+    files(&self.path("target/dissect"))
   }
 
   /// Runs `cargo dissect` with these arguments.
@@ -187,4 +192,22 @@ fn copy(from: &Path, to: &Path) {
       fs::copy(entry.path(), target).unwrap();
     }
   }
+}
+
+/// Every file in the folder with the time of its last change.
+fn files(folder: &Path) -> BTreeMap<PathBuf, SystemTime> {
+  let mut found = BTreeMap::new();
+
+  for entry in fs::read_dir(folder).unwrap() {
+    let path = entry.unwrap().path();
+
+    if path.is_dir() {
+      found.extend(files(&path));
+    } else {
+      let time = fs::symlink_metadata(&path).unwrap().modified().unwrap();
+      found.insert(path, time);
+    }
+  }
+
+  found
 }

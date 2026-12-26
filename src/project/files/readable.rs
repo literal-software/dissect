@@ -4,7 +4,7 @@ use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
-use super::{Files, Named, Naming, has_rule};
+use super::{Files, Named, Naming};
 use crate::project::Settings;
 use crate::record::TestId;
 
@@ -73,7 +73,7 @@ impl<'a> Readable<'a> {
       // A Rust file that no module declares is often the input of a test.
       || path.ends_with(".rs");
 
-    if has_rule(self.settings, path) {
+    if self.settings.has_rule(path) {
       Interest::Everybody
     } else if self.compiled.contains(path) {
       Interest::Nobody

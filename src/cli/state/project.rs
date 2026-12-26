@@ -1,6 +1,6 @@
 //! The state before a build: the project and its record.
 
-use std::collections::HashSet;
+use std::collections::{BTreeSet, HashSet};
 use std::path::{Path, PathBuf};
 
 use anyhow::Result;
@@ -11,12 +11,13 @@ use crate::compile::summaries::FORMAT;
 use crate::compile::{Build, build, build_libraries};
 use crate::execute::Execution;
 use crate::fingerprint::Digest;
-use crate::forecast::{Forecast, Present};
+use crate::forecast::{Forecast, Present, readers};
 use crate::project::{
   Dependencies, Environment, Files, Named, Readable, Runner, Shard, Workspace,
   add_declared, mark_generated,
 };
-use crate::record::Record;
+use crate::record::{Record, TestId};
+use crate::timings::{Phase, time};
 
 /// A project and its record, before a build.
 pub(in crate::cli) struct Project {
@@ -34,7 +35,8 @@ pub(in crate::cli) struct Project {
 impl Project {
   /// Reads the project of the current folder.
   pub fn open(common: &Common) -> Result<Self> {
-    let workspace = Workspace::find(&common.build)?;
+    let find = || Workspace::find(&common.build);
+    let workspace = time(Phase::Workspace, find)?;
     let record_file = record_file(common, &workspace, common.build.shard);
 
     // The records are no files of the project.
@@ -50,9 +52,13 @@ impl Project {
     Ok(Self {
       record,
       other,
-      environment: Environment::read(&workspace)?,
-      dependencies: Dependencies::read(&workspace)?,
-      files: Files::read(&workspace, record_files)?,
+      environment: time(Phase::Environment, || Environment::read(&workspace))?,
+      dependencies: time(Phase::Dependencies, || {
+        Dependencies::read(&workspace)
+      })?,
+      files: time(Phase::ProjectFiles, || {
+        Files::read(&workspace, record_files)
+      })?,
       record_file,
       common: common.clone(),
       workspace,
@@ -83,6 +89,10 @@ impl Project {
   /// Whether every test passed on exactly this state of the project. Then no
   /// build is needed. The record is then the one that shows it.
   pub fn is_settled(&mut self) -> bool {
+    time(Phase::Changes, || self.has_settled_state())
+  }
+
+  fn has_settled_state(&mut self) -> bool {
     if self.settles(&self.record) {
       return true;
     }
@@ -120,6 +130,10 @@ impl Project {
 
   /// Estimates what a run has to do, without a build.
   pub fn forecast(&self) -> Result<Forecast> {
+    time(Phase::Estimate, || self.estimate())
+  }
+
+  fn estimate(&self) -> Result<Forecast> {
     let settings = &self.workspace.settings;
     let sources = self.known_sources();
     let files = self.files.relevant(settings, &sources);
@@ -135,12 +149,32 @@ impl Project {
     Ok(Forecast::between(&self.record, &self.other, &present))
   }
 
+  /// The tests that a change to the file affects, without a build. A file
+  /// that is in no entry of the record gives `None`.
+  pub fn readers(&self, path: &str) -> Result<Option<BTreeSet<&TestId>>> {
+    let mut passed = self.record.passed();
+
+    if !passed.any(|(_, passed)| passed.files.contains(path)) {
+      return Ok(None);
+    }
+
+    let settings = &self.workspace.settings;
+    let sources = self.known_sources();
+    let named = Named::read(&self.workspace, &sources)?;
+    let readable = Readable::new(&self.files, settings, &sources, &named);
+    let crates = self.workspace.crates();
+    Ok(Some(readers(&self.record, &readable, &crates, path)))
+  }
+
   /// The name of the build of all that the test programs share: the folder of
-  /// the build, the packages from outside the workspace and its own files.
+  /// the build, the packages from outside the workspace, its own files and
+  /// whether it has marks.
   pub fn libraries_name(&self) -> String {
     let environment = self.environment.digest();
     let dependencies = self.dependencies.digest();
-    let outside = Digest::of(format!("{environment} {dependencies} {FORMAT}"));
+    let has_marks = self.workspace.has_marks();
+    let outside =
+      Digest::of(format!("{environment} {dependencies} {FORMAT} {has_marks}"));
     let folder = self.workspace.data_folder_name();
 
     let settings = &self.workspace.settings;
@@ -172,10 +206,13 @@ impl Project {
   /// Builds the tests and lists them.
   pub fn analyze(self) -> Result<Analysis> {
     let build = self.compile()?;
-    let tests = self.execution(&[]).list(&build.programs)?;
+    let list = || self.execution(&[]).list(&build.programs);
+    let tests = time(Phase::List, list)?;
     let settings = &self.workspace.settings;
     let relevant = self.files.relevant(settings, &build.sources);
-    let named = Named::read(&self.workspace, &build.sources)?;
+    let named = time(Phase::NamedFiles, || {
+      Named::read(&self.workspace, &build.sources)
+    })?;
 
     let mut analysis = Analysis {
       project: self,
@@ -212,8 +249,10 @@ impl Project {
     let runner = self.runner();
     let ignored = self.common.include_ignored;
     let contents = self.workspace.contents();
+    let scope = self.common.build.scope();
     Digest::of(format!(
-      "{environment} {dependencies} {files} {runner:?} {ignored} {contents:?}"
+      "{environment} {dependencies} {files} {runner:?} {ignored} \
+       {contents:?} {scope:?}"
     ))
   }
 }
@@ -225,11 +264,11 @@ fn read_records(
   file: &Path,
   shard: Option<Shard>,
 ) -> Result<(Record, Record)> {
-  let record = Record::read(file)?;
+  let record = read_record(file)?;
   let folder = common.other_records.as_ref();
   let in_folder = folder.map(|folder| folder.join(file_name(shard)));
   let other = match common.other_record_file.as_ref().or(in_folder.as_ref()) {
-    Some(file) => Record::read(file)?,
+    Some(file) => read_record(file)?,
     None => Record::default(),
   };
 
@@ -238,6 +277,10 @@ fn read_records(
   } else {
     Ok((record, other))
   }
+}
+
+fn read_record(file: &Path) -> Result<Record> {
+  time(Phase::Record, || Record::read(file))
 }
 
 /// The options name the file, or a folder with one file for each shard.

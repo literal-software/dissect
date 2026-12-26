@@ -49,6 +49,26 @@ fn a_static_selects_the_tests_of_its_users() {
 }
 
 #[test]
+fn a_static_with_a_file_name_selects_the_tests_of_its_users() {
+  let page = "pub struct Page {\n  file: &'static str,\n  lines: u32,\n  \
+              columns: u32,\n}\n\npub static PAGE: Page =\n  \
+              Page { file: \"src/main.rs\", lines: 700, columns: 80 };\n\n";
+  let discounts = "/// The discount for";
+
+  let project = Project::new();
+  project.edit(CART, discounts, &format!("{page}{discounts}"));
+  project.edit(
+    CART,
+    "DISCOUNTS[self.items.len()]",
+    "DISCOUNTS[self.items.len()].min(PAGE.lines + PAGE.columns)",
+  );
+  project.succeed(&["run"]);
+
+  project.edit(CART, "lines: 700", "lines: 600");
+  assert_eq!(project.selected(), names(&["cart discount"]));
+}
+
+#[test]
 fn a_lazy_static_selects_the_tests_of_its_users() {
   check(CART, "\"Hello\"", "\"Hi\"", &["cart greets"]);
 }
@@ -90,8 +110,18 @@ fn a_macro_selects_the_tests_of_its_users() {
 
 #[test]
 fn a_procedural_macro_selects_the_tests_of_its_users() {
-  let users = ["receipt heading", "receipt heading_in_a_process"];
+  let users = [
+    "receipt heading",
+    "receipt heading_in_a_process",
+    "receipt heading_in_a_stopped_process",
+  ];
   check("labels/src/lib.rs", "RECEIPT", "BILL", &users);
+}
+
+#[test]
+fn a_program_that_a_signal_stops_selects_the_test_that_started_it() {
+  let user = ["receipt heading_in_a_stopped_process"];
+  check("shop/src/main.rs", "\"open\"", "\"shut\"", &user);
 }
 
 #[test]
@@ -182,9 +212,18 @@ fn a_watched_file_selects_every_test() {
 /// Excludes a function of the sample and records every test.
 fn recorded_with_mark() -> Project {
   let project = Project::new();
-  project.edit(RECEIPT, ROW, &format!("{MARK}{ROW}"));
+  add_mark(&project);
   project.succeed(&["run"]);
   project
+}
+
+fn add_mark(project: &Project) {
+  project.edit(RECEIPT, ROW, &format!("{MARK}{ROW}"));
+}
+
+fn remove_debug_information(project: &Project) {
+  let profile = "[profile.dev]\ndebug = false\n\n[workspace]\n";
+  project.edit("Cargo.toml", "[workspace]\n", profile);
 }
 
 const MARK: &str = "// dissect: ignore\n";
@@ -202,6 +241,34 @@ fn a_marked_function_selects_nothing() {
   // The function beside it has no mark.
   project.edit(RECEIPT, "{item:?}", "{item:#?}");
   assert_eq!(project.selected(), names(&["receipt describe"]));
+}
+
+#[test]
+fn a_mark_counts_without_debug_information() {
+  let project = Project::new();
+  remove_debug_information(&project);
+  add_mark(&project);
+  project.succeed(&["run"]);
+
+  project.edit(RECEIPT, ROW_BODY, "line!(item.label, 9)");
+  assert_eq!(project.selected(), names(&[]));
+
+  // The function beside it has no mark.
+  project.edit(RECEIPT, "{item:?}", "{item:#?}");
+  assert_eq!(project.selected(), names(&["receipt describe"]));
+}
+
+#[test]
+fn the_first_mark_counts_without_debug_information() {
+  let project = Project::new();
+  remove_debug_information(&project);
+  project.succeed(&["run"]);
+
+  add_mark(&project);
+  assert_eq!(project.selected(), names(&[]));
+
+  project.edit(RECEIPT, ROW_BODY, "line!(item.label, 9)");
+  assert_eq!(project.selected(), names(&[]));
 }
 
 #[test]
@@ -268,10 +335,16 @@ fn a_lint_and_a_comment_in_a_manifest_select_nothing() {
 }
 
 #[test]
+fn a_field_for_a_registry_in_a_manifest_selects_nothing() {
+  let listing = "keywords = [\"shop\"]\npublish = false\n\n[dependencies]";
+  check("shop/Cargo.toml", "[dependencies]", listing, &[]);
+}
+
+#[test]
 fn a_package_version_selects_everything() {
   let project = Project::recorded();
   project.edit("shop/Cargo.toml", "0.1.0", "0.1.1");
-  assert_eq!(project.selected().len(), 18);
+  assert_eq!(project.selected().len(), 19);
 }
 
 #[test]

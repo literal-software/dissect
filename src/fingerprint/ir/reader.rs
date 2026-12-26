@@ -4,6 +4,7 @@ use std::io::{BufRead, Result};
 
 use super::items::{Constants, OpenFunction};
 use super::metadata::Metadata;
+use super::uncalled::CoverageMap;
 use crate::fingerprint::{Definition, Hasher, Role};
 
 /// The name of the item that holds the module-level assembly.
@@ -40,6 +41,7 @@ struct Reader {
   functions: Vec<Definition>,
   assembly: Option<Hasher>,
   metadata: Metadata,
+  coverage: CoverageMap,
 }
 
 impl Reader {
@@ -63,6 +65,7 @@ impl Reader {
   fn module_line(&mut self, line: &str) {
     if line.starts_with('@') {
       self.constants.add(line);
+      self.coverage.add(line);
     } else if line.starts_with("define ") {
       self.open = OpenFunction::open(line, &mut self.constants);
     } else if line.starts_with('!') {
@@ -78,6 +81,7 @@ impl Reader {
     }
 
     self.functions.extend(self.constants.definitions());
+    self.functions.extend(self.coverage.definitions());
     self
       .functions
       .extend(self.assembly.as_ref().map(assembly_definition));

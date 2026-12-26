@@ -1,6 +1,7 @@
 //! Builds the tests and joins the summaries of all crates.
 
 mod cargo;
+mod inputs;
 mod libraries;
 mod marks;
 mod native;
@@ -24,6 +25,7 @@ use crate::fingerprint::Index;
 use crate::project::{
   BuildOptions, Dependencies, Environment, Workspace, add_declared,
 };
+use crate::timings::{Phase, time};
 use cargo::{Units, compile};
 use marks::Marks;
 use reuse::remember;
@@ -62,7 +64,9 @@ pub(crate) fn build(
   let output = remember(workspace, &workspace.contents_file(), || {
     compile(workspace, options, Units::Tests)
   })?;
-  let mut summaries = summaries::read_all(&workspace.summary_folder())?;
+  let mut summaries = time(Phase::Summaries, || {
+    summaries::read_all(&workspace.summary_folder())
+  })?;
 
   // The folder also has the programs of other shards.
   summaries.retain(|it| output.units.contains(&it.unit));
@@ -80,13 +84,20 @@ pub(crate) fn build(
   // A package that this build leaves out has source files too.
   let mut sources = compiled.clone();
   sources.extend(workspace.targets());
-  add_declared(&mut sources, &workspace.root);
+  time(Phase::SourceFiles, || {
+    add_declared(&mut sources, &workspace.root);
+  });
   summaries.push(output.native_code);
 
   // Read the comments that exclude code.
-  let marks = Marks::read(&workspace.root, &sources);
-  let mut index = Index::new(summaries, dependencies);
-  index.ignore(|source| marks.contain(source));
+  let marks = time(Phase::SourceFiles, || {
+    Marks::read(&workspace.root, &sources)
+  });
+  let index = time(Phase::Index, || {
+    let mut index = Index::new(summaries, dependencies);
+    index.ignore(|source| marks.contain(source));
+    index
+  });
 
   Ok(Build {
     programs: output.programs,

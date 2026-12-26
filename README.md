@@ -36,6 +36,9 @@ the records of the tests that it runs.
 | `cargo dissect run --no-record` | Runs them without an update |
 | `cargo dissect status` | Shows which tests a run selects, and why |
 | `cargo dissect explain <test>` | Shows why one test is selected or skipped |
+| `cargo dissect tests <name>` | Lists the tests that ran a function |
+| `cargo dissect report` | Lists the slowest tests and the most used functions |
+| `cargo dissect untested` | Lists the functions that no recorded test ran |
 | `cargo dissect record` | Runs every test and records it again |
 
 Options such as `--workspace`, `--package` and `--features` select what is
@@ -45,6 +48,27 @@ to the test runner:
 ```bash
 cargo dissect run --workspace -- --no-fail-fast
 ```
+
+`cargo dissect status --exit-code` ends with the exit code 3 when at least one
+test is selected, and with 0 when none is. An error gives 1, and a wrong command
+line gives 2. A script can then start a service only when a test needs it:
+
+```bash
+code=0; cargo dissect status --exit-code || code=$?
+if [ "$code" -eq 3 ]; then docker compose up --detach; fi
+```
+
+`cargo dissect explain <test> --exit-code` does the same for the tests that it
+finds. Without the option, both commands end with 0 for any selection.
+
+`--timings` prints the time of each phase to stderr when a command ends:
+
+```bash
+cargo dissect status --timings
+```
+
+[docs/how-it-works.md](docs/how-it-works.md#time-of-each-phase) describes the
+phases.
 
 ## Which tests run
 
@@ -61,6 +85,8 @@ A test runs when one of these is true:
 
 Every test runs when the compiler or the build settings change. The profiles,
 the features and the version of a package in `Cargo.toml` are build settings.
+The lints and the fields that only a registry reads (`keywords`, `categories`,
+`documentation`, `publish` and `[badges]`) are not.
 
 Only a pass counts. A test that fails stays selected until it passes.
 
@@ -105,6 +131,64 @@ the name of the package, and `::` with the name of the file in `tests/`.
 
 A file that is compiled into the code, as with `include_str!`, needs no rule.
 
+## Tests of a function
+
+The record also shows which tests cover the code that you are about to edit:
+
+```console
+$ cargo dissect tests billing::export::to_csv
+billing::export::to_csv
+  billing::export csv_with_a_line
+  billing::export csv_without_lines
+1 function, 2 tests
+```
+
+The name is a part of the path of a function. The command lists each function
+that matches, with the tests that ran it when they last passed. A function that
+no recorded test ran is not in the list, and neither is code that a recording
+cannot show. The record has no functions of a test that failed last time, so a
+line at the end counts these tests.
+
+The name can also be the path of a file, such as
+`crates/billing/data/drinks.csv`. The command then lists the tests that a change
+to the file selects. For a file that is compiled into the code, give the name of
+a function in it.
+
+The command compiles nothing. `--json` writes the same answer for scripts.
+
+## Slow tests and expensive changes
+
+The record also shows where the time of the tests goes:
+
+```console
+$ cargo dissect report --top 2
+Slowest tests
+   4.1 s  billing::import large_file
+  820 ms  billing::export csv_with_a_line
+  and 292 more tests
+Functions that the most tests ran
+  212 tests  19.4 s  billing::money::parse
+   96 tests  11.0 s  <billing::terms::Terms>::due
+  and 1,310 more functions
+294 tests, 26.3 s in total
+```
+
+The first list has the tests with the longest last run. The second list has the
+functions that select the most tests when they change. Each line has the number
+of these tests and their time, added up. Tests run in parallel, so a run usually
+takes less time than this sum.
+
+All functions in the list belong to the workspace, because a recording does not
+count the code of dependencies. A function that a comment excludes is in the
+list too, although a change to it selects no test. A test that failed last time
+has a time and the mark `(failed)`, but the record has no functions of it. With
+the `cargo-test` runner, each entry is a whole test program with the name
+`<program> *`.
+
+`--top` sets the length of the lists, which is 10 by default. The command
+compiles nothing. `--json` writes all tests and functions, with times in
+milliseconds.
+
 ## Code that selects no test
 
 A comment on its own line excludes the function, the `impl` or the `mod` that
@@ -122,7 +206,42 @@ Use it for code whose result no test checks, such as logs. A new name for the
 function still selects its tests, because their code changes too. When the
 comment is removed, the changes since then count.
 
-The comment does not cover derived traits, constants and statics.
+The comment does not cover derived traits, constants and statics. In a profile
+without debug information, the workspace compiles again after the first comment.
+
+## Functions that no test runs
+
+The records also show the gaps in the tests:
+
+```console
+$ cargo dissect untested --workspace
+crates/orders/src/refund.rs
+  14  orders::refund::partial
+  52  <orders::refund::Refund>::cancel
+
+crates/stock/src/count.rs
+  31  stock::count::round_up::{closure#0}
+
+3 of 412 functions ran in no recorded test
+  counted as run, but changed since then: 2 functions
+  failed last time, so not in the record: 1 test
+```
+
+The command builds the tests, but it runs none. A text after `untested` limits
+the list to the functions whose path or file contains it, such as `refund` or
+`crates/stock/`. `--json` writes the list for scripts.
+
+- A function that changed since a test ran it counts as run.
+- The record has no functions of a failed test. They are in the list when no
+  other test ran them.
+- A generic function counts once, and so does a default method of a trait.
+- A closure has its own entry only when a test ran the function around it.
+- A macro crate runs in the compiler, so a function of it is in the list only
+  when code calls it.
+- The list leaves out the tests and their helpers, benches, examples, code from
+  outside the workspace, and code that a build script or the compiler wrote.
+- It also leaves out functions with `// dissect: ignore`, and shows how many of
+  them no test ran.
 
 ## Crash reports
 
@@ -150,7 +269,11 @@ process, so each test has its own record.
 
 `--runner cargo-test`, or `runner = "cargo-test"` in the settings, uses
 `cargo test`. It runs the tests of a program together, so `cargo dissect`
-selects whole programs.
+selects whole programs. An argument after `--` can leave out tests, for example
+a test name, `--skip` or `--list`. The record then stays the same. Options such
+as `--nocapture` and `--test-threads` leave out no test, so the run is recorded.
+A run with `--include-ignored` has results of its own, because a run without the
+ignored tests says nothing about them.
 
 Both leave out doc tests. Run them with `cargo test --doc`.
 
@@ -224,6 +347,26 @@ start as many machines as the change needs, and each of them compiles a share.
 [docs/ci.md](docs/ci.md) shows them. It also has the inputs, an example with a
 database, and the commands for other CI systems.
 
+### Files that a macro reads
+
+A procedural macro can read a file while a crate compiles, for example each
+file of a `migrations` folder. Cargo does not follow such a file. A build
+from an earlier commit then keeps the old content after the file changes,
+although no source file is different.
+
+So `plan --new-checkout`, `libraries` and `compile` also compare the files
+that are not Rust source with the build that they reuse. A changed, new or
+deleted file makes crates compile again:
+
+- **In a package:** each crate of the nearest package around the file.
+- **In `tests/`, `benches/` or `examples/`:** only the programs of these
+  folders. The libraries stay.
+- **Outside every package:** each crate of the workspace, but only when
+  `watch` names the file.
+- **In `ignore`:** no crate.
+
+The tests that ran the changed code are then selected as usual.
+
 ## Limits
 
 - **Native libraries:** A dependency that links a library in another language
@@ -236,11 +379,18 @@ database, and the commands for other CI systems.
 - **Paths from other places:** A path that the code calculates, or that comes
   from an environment variable, does not name the file. Add such a file to
   `watch`, or give it a rule.
+- **Files that a macro reads:** A build without `--new-checkout` in a folder
+  that Cargo already compiled follows the rules of Cargo. There, a build
+  script with `cargo::rerun-if-changed` makes Cargo follow the folder. A file
+  outside every package needs `watch`. The default of `ignore` has `.sqlx`.
 - **Outside services:** A changed database, network service or environment
   variable selects no test.
 - **Processes:** A program that a test starts is recorded when it is a part of
-  the workspace. It is not recorded when the test clears its environment.
+  the workspace, also when the test stops it with a signal. It is not recorded
+  when the test clears its environment.
 - **Panic positions:** The line number in a panic message is not compared.
+  A `const` that has only a `.rs` file name and two `u32` numbers looks the
+  same, so a change of its numbers selects no test.
 - **Cross-compilation:** `--target` is not supported.
 
 Run every test from time to time, for example each night, with

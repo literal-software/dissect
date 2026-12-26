@@ -4,6 +4,7 @@ use std::process::ExitCode;
 
 use anyhow::Result;
 
+use super::exit::selection_code;
 use crate::cli::arguments::StatusOptions;
 use crate::cli::state::Project;
 use crate::report::{Decisions, Summary};
@@ -20,5 +21,6 @@ pub(in crate::cli) fn status(options: &StatusOptions) -> Result<ExitCode> {
     print!("{}", Summary::new(&selection, analysis.words()).text());
   }
 
-  Ok(ExitCode::SUCCESS)
+  let is_selected = !selection.selected().is_empty();
+  Ok(selection_code(options.exit_code, is_selected))
 }

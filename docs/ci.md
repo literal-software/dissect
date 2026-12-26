@@ -230,7 +230,9 @@ jobs:
   packages from outside the workspace, its libraries and its programs. It
   compiles this build when none exists for the same outside packages.
 - **`test`** takes this build. It compiles the crates that changed since then
-  and its share of the test programs, and runs the affected tests.
+  and its share of the test programs, and runs the affected tests. A crate
+  also counts as changed when another file of its package changed, because a
+  macro can read such a file. The README has the rules.
 - **`save`** joins the results of all machines for the next run. After a merge
   that starts no machine, it saves the results of the pull request.
 

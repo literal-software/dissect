@@ -1,5 +1,6 @@
 //! Runs one test program for Cargo or nextest and records it.
 
+mod counters;
 mod purpose;
 mod recording;
 

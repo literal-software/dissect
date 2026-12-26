@@ -28,17 +28,22 @@ fn a_listing_has_no_test_name() {
 
 #[test]
 fn a_whole_program_is_recorded_skipped_or_forwarded() {
-  let program = |id: &str, selected| ProgramTask {
+  let program = |id: &str, selected, with_ignored| ProgramTask {
     id: id.into(),
     selected,
+    with_ignored,
   };
   let task = Task::WholePrograms(HashMap::from([
-    ("/t/a".into(), program("a", true)),
-    ("/t/b".into(), program("b", false)),
+    ("/t/a".into(), program("a", true, false)),
+    ("/t/b".into(), program("b", false, false)),
+    ("/t/c".into(), program("c", true, true)),
   ]));
   let purpose_of = |path: &str| purpose(&task, Path::new(path), &[]);
+  let record =
+    |id, with_ignored| Purpose::Record(TestId::whole(id, with_ignored));
 
-  assert_eq!(purpose_of("/t/a"), Purpose::Record(TestId::whole("a")));
+  assert_eq!(purpose_of("/t/a"), record("a", false));
   assert_eq!(purpose_of("/t/b"), Purpose::Skip("b".to_owned()));
+  assert_eq!(purpose_of("/t/c"), record("c", true));
   assert_eq!(purpose_of("/t/doc"), Purpose::Forward);
 }

@@ -1,5 +1,6 @@
 //! Runs in place of rustc for one workspace crate.
 
+mod continuous;
 mod crate_id;
 mod dependencies;
 mod invocation;
@@ -14,7 +15,7 @@ use std::time::Instant;
 
 use anyhow::{Context, Result};
 
-use super::summaries;
+use super::summaries::{self, WITHOUT_LINES};
 use crate::fingerprint::Summary;
 use crate::process::exit_code;
 use crate_id::with_stable_id;
@@ -29,6 +30,9 @@ pub(crate) const SUMMARY_FOLDER: &str = "CARGO_DISSECT_SUMMARIES";
 /// The variable that says whether the test programs keep the names of their
 /// functions.
 pub(crate) const FUNCTION_NAMES: &str = "CARGO_DISSECT_NAMES";
+
+/// The variable that says whether a comment excludes code from the selection.
+pub(crate) const HAS_MARKS: &str = "CARGO_DISSECT_MARKS";
 
 /// The variable that makes the wrapper refuse each test program, so that Cargo
 /// compiles only what they share. It names the file that shows another error.
@@ -63,10 +67,11 @@ pub(crate) fn run(arguments: &[OsString], folder: &Path) -> Result<ExitCode> {
 
   let ir = IrFiles::new(&invocation)?;
   let package = env::var_os("CARGO_PKG_NAME").unwrap_or_default();
+  let has_marks = env::var(HAS_MARKS).is_ok_and(|value| value == "true");
 
   if invocation.makes_test_code() {
     command.args(with_stable_id(arguments, &package));
-    command.args(options(&invocation));
+    command.args(options(&invocation, has_marks));
   } else {
     command.args(arguments);
   }
@@ -83,21 +88,26 @@ pub(crate) fn run(arguments: &[OsString], folder: &Path) -> Result<ExitCode> {
     return Ok(exit_code(status));
   }
 
+  if invocation.makes_test_code() && !has_lines(&invocation, has_marks) {
+    fs::write(folder.join(WITHOUT_LINES), "")?;
+  }
+
   // A macro crate and a build script have no IR.
-  let summary = Summary {
-    unit: invocation.unit(&package.to_string_lossy()),
-    definitions: ir.definitions()?,
-    sources: sources_of(&invocation)?,
-    millis: u64::try_from(millis)?,
-  };
+  let summary = Summary::new(
+    invocation.unit(&package.to_string_lossy()),
+    &ir.definitions()?,
+    sources_of(&invocation)?,
+    u64::try_from(millis)?,
+  );
   summaries::write(folder, &invocation.unique_name(), &summary)?;
 
   Ok(ExitCode::SUCCESS)
 }
 
 /// The options that make rustc count each function and write its IR.
-fn options(invocation: &Invocation) -> Vec<&'static str> {
+fn options(invocation: &Invocation, has_marks: bool) -> Vec<&'static str> {
   let mut options = vec!["-Cinstrument-coverage", "--emit=llvm-ir"];
+  options.extend(continuous::options());
 
   // LLVM compiles the units in parallel. An optimized build inlines code only
   // inside a unit, so several units would let one change move other code.
@@ -112,13 +122,27 @@ fn options(invocation: &Invocation) -> Vec<&'static str> {
     options.push("-Cstrip=symbols");
   }
 
-  // The line tables tell where a function is. A profile without debug
-  // information gets none, because they take time.
-  if invocation.has_debug_information() {
+  if has_lines(invocation, has_marks) {
     options.push("-Cdebuginfo=line-tables-only");
   }
 
+  // Cargo sets this option only in a profile with debug information. The
+  // default on Apple collects the line tables of each program in a folder.
+  if cfg!(target_vendor = "apple")
+    && !invocation.has_debug_information()
+    && has_marks
+  {
+    options.push("-Csplit-debuginfo=off");
+  }
+
   options
+}
+
+/// Whether the crate gets line tables, which tell where a function is. They
+/// take time, so a profile without debug information gets them only for a
+/// mark.
+fn has_lines(invocation: &Invocation, has_marks: bool) -> bool {
+  invocation.has_debug_information() || has_marks
 }
 
 /// A crate without a dependency file, such as a check, has no known sources.
@@ -131,3 +155,7 @@ fn sources_of(invocation: &Invocation) -> Result<Vec<String>> {
 
   Ok(sources(&fs::read_to_string(file)?, &env::current_dir()?))
 }
+
+#[cfg(test)]
+#[path = "tests/options.rs"]
+mod tests;

@@ -1,4 +1,5 @@
-use std::process::Command;
+use std::io::{BufRead, BufReader};
+use std::process::{Command, Stdio};
 use std::thread;
 
 use shop::cart::Item;
@@ -50,4 +51,20 @@ fn row_in_a_thread() {
 fn heading_in_a_process() {
   let output = Command::new(env!("CARGO_BIN_EXE_shop")).output().unwrap();
   assert_eq!(output.stdout, b"RECEIPT\n");
+}
+
+#[test]
+fn heading_in_a_stopped_process() {
+  let mut program = Command::new(env!("CARGO_BIN_EXE_shop"))
+    .arg("wait")
+    .stdout(Stdio::piped())
+    .spawn()
+    .unwrap();
+  let output = BufReader::new(program.stdout.take().unwrap());
+  let lines: Vec<_> = output.lines().take(2).map(Result::unwrap).collect();
+
+  // The program ends without its exit handlers.
+  program.kill().unwrap();
+  program.wait().unwrap();
+  assert_eq!(lines, ["RECEIPT", "open"]);
 }

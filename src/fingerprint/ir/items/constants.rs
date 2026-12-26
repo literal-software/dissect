@@ -7,8 +7,13 @@ use super::content::{Content, ContentWriter};
 use crate::fingerprint::ir::tokens::{name_at_start, without_linkage};
 use crate::fingerprint::{Definition, Role, symbol};
 
-/// Prefixes of the globals that the coverage and the bitcode options add.
-const GENERATED: [&str; 7] = [
+/// The global that names the scripts for a debugger. Some platforms get it
+/// with each kind of debug information, and it has a section of its own.
+const DEBUGGER_SCRIPTS: &str = "__rustc_debug_gdb_scripts_section__";
+
+/// Prefixes of the globals that the coverage, the bitcode and the debug
+/// options add.
+const GENERATED: [&str; 8] = [
   "__profc_",
   "__profd_",
   "__profbm_",
@@ -16,7 +21,13 @@ const GENERATED: [&str; 7] = [
   "__llvm_",
   "llvm.",
   "rustc.embedded.",
+  DEBUGGER_SCRIPTS,
 ];
+
+/// The start of a panic position, up to the name of its file. The type comes
+/// first, so a larger constant does not match.
+const PANIC_POSITION: &str =
+  "unnamed_addr constant <{ ptr, [16 x i8] }> <{ ptr @";
 
 /// The globals of one module, by name.
 #[derive(Default)]
@@ -29,6 +40,9 @@ struct Global {
   value: String,
   /// The name says nothing, as in `@alloc_1a2b`. The content replaces it.
   anonymous: bool,
+  /// The compiler made the global for a value without a name. A `static` is
+  /// never `private`, also when its symbol is not mangled.
+  unnamed: bool,
   /// The global has a section of its own, as a constructor has.
   placed: bool,
 }
@@ -47,6 +61,7 @@ impl Constants {
     let global = Global {
       value: without_linkage(value).to_owned(),
       anonymous: local && !symbol::is_mangled(name),
+      unnamed: value.starts_with("private unnamed_addr "),
       placed: value.contains(", section \""),
     };
 
@@ -101,23 +116,27 @@ impl Constants {
   }
 
   fn resolve(&mut self, name: &str) -> Content {
-    let value = self.globals[name].value.clone();
-
-    if self.is_panic_location(&value) {
+    if self.is_panic_position(&self.globals[name]) {
       return Content::default();
     }
 
+    let value = self.globals[name].value.clone();
     let mut writer = ContentWriter::default();
     writer.line(&value, self);
     writer.finish()
   }
 
-  /// Whether the value is a `core::panic::Location`: a pointer to a file
+  /// Whether the global is a `core::panic::Location`: a pointer to a file
   /// name, then the length of the name, the line and the column. These move
   /// when code above them changes, and they only appear in panic messages.
-  fn is_panic_location(&self, value: &str) -> bool {
-    let Some((_, fields)) = value.split_once("<{ ptr, [16 x i8] }> <{ ptr @")
-    else {
+  ///
+  /// A `const` with the same layout and a file name looks the same.
+  fn is_panic_position(&self, global: &Global) -> bool {
+    if !global.unnamed {
+      return false;
+    }
+
+    let Some(fields) = global.value.strip_prefix(PANIC_POSITION) else {
       return false;
     };
 

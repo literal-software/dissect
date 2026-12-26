@@ -2,13 +2,15 @@
 
 use std::env;
 use std::fs;
+use std::path::Path;
 use std::process::Command;
 
 use anyhow::{Context, Result, ensure};
 
-use crate::compile::summaries::FORMAT;
-use crate::compile::wrapper::{FUNCTION_NAMES, SUMMARY_FOLDER};
+use crate::compile::summaries::{FORMAT, WITHOUT_LINES};
+use crate::compile::wrapper::{FUNCTION_NAMES, HAS_MARKS, SUMMARY_FOLDER};
 use crate::project::{Dependencies, Environment, Workspace};
+use crate::timings::{Phase, time};
 
 /// Sets up a Cargo command so that it makes, or finds, the instrumented
 /// build.
@@ -30,7 +32,8 @@ pub(crate) fn instrument(
     .env(SUMMARY_FOLDER, workspace.summary_folder())
     // Incremental compilation splits a crate into many units of IR.
     .env("CARGO_INCREMENTAL", "0")
-    .env(FUNCTION_NAMES, names.to_string());
+    .env(FUNCTION_NAMES, names.to_string())
+    .env(HAS_MARKS, workspace.has_marks().to_string());
 
   Ok(())
 }
@@ -38,6 +41,8 @@ pub(crate) fn instrument(
 /// Removes the compiled workspace crates when Cargo gives the crates of this
 /// build other file names. The summaries of the old ones would stay and
 /// describe code that is no longer built.
+///
+/// It also removes them when a mark needs the lines that they do not have.
 ///
 /// # Errors
 ///
@@ -59,7 +64,7 @@ pub(super) fn prepare(
     workspace.settings.function_names
   );
 
-  if fs::read_to_string(&marker).is_ok_and(|found| found == wanted) {
+  if is_current(&marker, &wanted, || workspace.has_marks()) {
     return Ok(());
   }
 
@@ -68,7 +73,7 @@ pub(super) fn prepare(
   // Cargo does not compile an unchanged crate again, so its summary would
   // stay missing.
   if workspace.build_folder().exists() {
-    clean_members(workspace)?;
+    time(Phase::Build, || clean_members(workspace))?;
   }
 
   // Start again with an empty folder.
@@ -78,6 +83,18 @@ pub(super) fn prepare(
 
   fs::create_dir_all(&summaries)?;
   fs::write(marker, wanted).context("cannot write into the target folder")
+}
+
+/// Whether the compiled crates belong to the wanted environment and have what
+/// a mark needs.
+fn is_current(
+  marker: &Path,
+  wanted: &str,
+  has_marks: impl FnOnce() -> bool,
+) -> bool {
+  let is_same = fs::read_to_string(marker).is_ok_and(|found| found == wanted);
+  let is_without_lines = marker.with_file_name(WITHOUT_LINES).exists();
+  is_same && !(is_without_lines && has_marks())
 }
 
 fn clean_members(workspace: &Workspace) -> Result<()> {
@@ -92,3 +109,7 @@ fn clean_members(workspace: &Workspace) -> Result<()> {
   ensure!(command.status()?.success(), "`cargo clean` failed");
   Ok(())
 }
+
+#[cfg(test)]
+#[path = "tests/setup.rs"]
+mod tests;

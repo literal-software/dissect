@@ -8,5 +8,6 @@ mod items;
 mod metadata;
 mod reader;
 mod tokens;
+mod uncalled;
 
 pub(crate) use reader::read;

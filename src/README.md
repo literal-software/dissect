@@ -15,10 +15,12 @@ folder.
 - [`profile/`](profile/): reads which functions ran
 - [`record/`](record/): what is known about each test
 - [`select/`](select/): decides which tests a change affects
+- [`coverage/`](coverage/): finds the functions that no recorded test ran
 - [`forecast/`](forecast/): estimates before a build how many tests a change
   affects
 - [`plan/`](plan/): splits a run over several machines
 - [`report/`](report/): writes the results for people and scripts
 - [`process.rs`](process.rs): exit codes of started programs
 - [`storage.rs`](storage.rs): compressed files with typed content
+- [`timings.rs`](timings.rs): the time of each phase of a command
 - [`tests/`](tests/): the unit tests, by the name of the tested file

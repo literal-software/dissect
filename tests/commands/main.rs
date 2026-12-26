@@ -4,9 +4,14 @@
 
 mod branches;
 mod demo;
+mod exit;
 mod lifecycle;
+mod lookup;
 mod machines;
+mod report;
 mod selection;
 mod shard;
 mod split;
 mod support;
+mod timings;
+mod untested;

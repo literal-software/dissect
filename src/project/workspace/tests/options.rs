@@ -54,3 +54,29 @@ fn a_build_of_some_programs_uses_the_same_folder() {
   assert_eq!(some.for_cargo(), with_package("a").for_cargo());
   assert_eq!(some.folder(), with_package("a").folder());
 }
+
+#[test]
+fn the_scope_has_the_packages_the_features_and_the_profile() {
+  let options = BuildOptions {
+    features: vec!["a/extra".to_owned()],
+    cargo_profile: Some("ci".to_owned()),
+    workspace: true,
+    ..with_package("a")
+  };
+  let scope = options.scope();
+
+  for part in ["a", "a/extra", "ci", "--workspace"] {
+    assert!(scope.iter().any(|it| it == part), "{part}");
+  }
+
+  assert_ne!(scope, with_package("a").scope());
+}
+
+#[test]
+fn a_locked_build_has_the_same_scope() {
+  let locked = BuildOptions {
+    locked: true,
+    ..with_package("a")
+  };
+  assert_eq!(locked.scope(), with_package("a").scope());
+}
