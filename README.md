@@ -36,6 +36,7 @@ the records of the tests that it runs.
 | `cargo dissect run --no-record` | Runs them without an update |
 | `cargo dissect status` | Shows which tests a run selects, and why |
 | `cargo dissect explain <test>` | Shows why one test is selected or skipped |
+| `cargo dissect tests <name>` | Lists the tests that ran a function |
 | `cargo dissect record` | Runs every test and records it again |
 
 Options such as `--workspace`, `--package` and `--features` select what is
@@ -106,6 +107,31 @@ A test has the name `<program> <path>`, as nextest prints it. The program is
 the name of the package, and `::` with the name of the file in `tests/`.
 
 A file that is compiled into the code, as with `include_str!`, needs no rule.
+
+## Tests of a function
+
+The record also shows which tests cover the code that you are about to edit:
+
+```console
+$ cargo dissect tests billing::export::to_csv
+billing::export::to_csv
+  billing::export csv_with_a_line
+  billing::export csv_without_lines
+1 function, 2 tests
+```
+
+The name is a part of the path of a function. The command lists each function
+that matches, with the tests that ran it when they last passed. A function that
+no recorded test ran is not in the list, and neither is code that a recording
+cannot show. The record has no functions of a test that failed last time, so a
+line at the end counts these tests.
+
+The name can also be the path of a file, such as
+`crates/billing/data/drinks.csv`. The command then lists the tests that a change
+to the file selects. For a file that is compiled into the code, give the name of
+a function in it.
+
+The command compiles nothing. `--json` writes the same answer for scripts.
 
 ## Code that selects no test
 

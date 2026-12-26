@@ -1,6 +1,6 @@
 //! The state before a build: the project and its record.
 
-use std::collections::HashSet;
+use std::collections::{BTreeSet, HashSet};
 use std::path::PathBuf;
 
 use anyhow::Result;
@@ -11,12 +11,12 @@ use crate::compile::summaries::FORMAT;
 use crate::compile::{Build, build, build_libraries};
 use crate::execute::Execution;
 use crate::fingerprint::Digest;
-use crate::forecast::{Forecast, Present};
+use crate::forecast::{Forecast, Present, readers};
 use crate::project::{
   Dependencies, Environment, Files, Named, Readable, Runner, Shard, Workspace,
   add_declared, mark_generated,
 };
-use crate::record::Record;
+use crate::record::{Record, TestId};
 
 /// A project and its record, before a build.
 pub(in crate::cli) struct Project {
@@ -93,6 +93,23 @@ impl Project {
     };
 
     Ok(Forecast::between(&self.record, &present))
+  }
+
+  /// The tests that a change to the file affects, without a build. A file
+  /// that is in no entry of the record gives `None`.
+  pub fn readers(&self, path: &str) -> Result<Option<BTreeSet<&TestId>>> {
+    let mut passed = self.record.passed();
+
+    if !passed.any(|(_, passed)| passed.files.contains(path)) {
+      return Ok(None);
+    }
+
+    let settings = &self.workspace.settings;
+    let sources = self.known_sources();
+    let named = Named::read(&self.workspace, &sources)?;
+    let readable = Readable::new(&self.files, settings, &sources, &named);
+    let crates = self.workspace.crates();
+    Ok(Some(readers(&self.record, &readable, &crates, path)))
   }
 
   /// The name of the build of all that the test programs share: the folder of

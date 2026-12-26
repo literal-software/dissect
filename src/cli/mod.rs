@@ -28,6 +28,7 @@ pub(crate) fn run() -> Result<ExitCode> {
     Command::Record(options) => commands::record(&options),
     Command::Status(options) => commands::status(&options),
     Command::Explain(options) => commands::explain(&options),
+    Command::Tests(options) => commands::lookup(&options),
     Command::Machines(options) => commands::choose_machines(&options),
     Command::Libraries(options) => commands::libraries(&options),
     Command::Compile(options) => commands::compile(&options),
