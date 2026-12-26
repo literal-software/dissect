@@ -25,8 +25,8 @@ fn with_rule(paths: &[&str], tests: &[&str]) -> Settings {
 fn a_rule_wins_over_the_ignored_files() {
   let settings = with_rule(&["docs/**"], &["app docs"]);
 
-  assert!(!is_ignored(&settings, "docs/guide.md"));
-  assert!(is_ignored(&settings, "README.md"));
+  assert!(!settings.ignores("docs/guide.md"));
+  assert!(settings.ignores("README.md"));
 }
 
 #[test]
@@ -36,8 +36,8 @@ fn a_watched_file_is_not_ignored() {
     ..Settings::default()
   };
 
-  assert!(!is_ignored(&settings, "docs/guide.md"));
-  assert!(is_ignored(&settings, "README.md"));
+  assert!(!settings.ignores("docs/guide.md"));
+  assert!(settings.ignores("README.md"));
 }
 
 #[test]

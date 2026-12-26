@@ -1,6 +1,7 @@
 //! Builds the tests and joins the summaries of all crates.
 
 mod cargo;
+mod inputs;
 mod libraries;
 mod marks;
 mod native;

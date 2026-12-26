@@ -4,6 +4,10 @@
 //! A new checkout gives every file a new time, so nothing in the restored
 //! target folder would count. This module keeps the content that the last
 //! build saw and gives an unchanged file an old time.
+//!
+//! Cargo does not follow each file that a crate reads while it compiles. So
+//! the first source file of a crate also gets the present time when another
+//! file of its package changed: see [`stale_sources`].
 
 use std::collections::BTreeMap;
 use std::fs::{self, File};
@@ -13,6 +17,7 @@ use std::time::{Duration, SystemTime};
 use anyhow::{Context, Result};
 use rayon::prelude::*;
 
+use super::inputs::stale_sources;
 use crate::fingerprint::Digest;
 use crate::project::{Workspace, source_files};
 use crate::storage;
@@ -24,7 +29,8 @@ const OLD: Duration = Duration::from_secs(946_684_800);
 type Contents = BTreeMap<PathBuf, Digest>;
 
 /// Gives each file a time that agrees with its content: an old one when the
-/// last build saw the same content, and the present one otherwise.
+/// last build saw the same content, and the present one otherwise. A source
+/// file that a change of another file concerns also gets the present time.
 ///
 /// # Errors
 ///
@@ -52,19 +58,33 @@ pub(crate) fn restore_library_times(workspace: &Workspace) -> Result<()> {
 fn restore(workspace: &Workspace, file: &Path) -> Result<()> {
   let built: Contents = storage::read(file).unwrap_or_default();
   let now = SystemTime::now();
+  let present = read(workspace)?;
+  let stale = stale_sources(workspace, &changes(&built, &present));
 
-  read(workspace)?
-    .into_par_iter()
-    .try_for_each(|(path, digest)| {
-      let is_built = built.get(&path) == Some(&digest);
-      let time = if is_built {
-        SystemTime::UNIX_EPOCH + OLD
-      } else {
-        now
-      };
+  present.into_par_iter().try_for_each(|(path, digest)| {
+    let is_built = built.get(&path) == Some(&digest) && !stale.contains(&path);
+    let time = if is_built {
+      SystemTime::UNIX_EPOCH + OLD
+    } else {
+      now
+    };
 
-      set_time(&path, time)
-    })
+    set_time(&path, time)
+  })
+}
+
+/// The files that were added, edited or deleted since a build.
+fn changes(built: &Contents, present: &Contents) -> Vec<PathBuf> {
+  let edited = present
+    .iter()
+    .filter(|(path, digest)| built.get(*path) != Some(*digest));
+  let deleted = built.keys().filter(|path| !present.contains_key(*path));
+
+  edited
+    .map(|(path, _)| path)
+    .chain(deleted)
+    .cloned()
+    .collect()
 }
 
 /// Runs a build and keeps the content that it saw in the file. After a failed

@@ -257,6 +257,26 @@ start as many machines as the change needs, and each of them compiles a share.
 [docs/ci.md](docs/ci.md) shows them. It also has the inputs, an example with a
 database, and the commands for other CI systems.
 
+### Files that a macro reads
+
+A procedural macro can read a file while a crate compiles, for example each
+file of a `migrations` folder. Cargo does not follow such a file. A build
+from an earlier commit then keeps the old content after the file changes,
+although no source file is different.
+
+So `plan --new-checkout`, `libraries` and `compile` also compare the files
+that are not Rust source with the build that they reuse. A changed, new or
+deleted file makes crates compile again:
+
+- **In a package:** each crate of the nearest package around the file.
+- **In `tests/`, `benches/` or `examples/`:** only the programs of these
+  folders. The libraries stay.
+- **Outside every package:** each crate of the workspace, but only when
+  `watch` names the file.
+- **In `ignore`:** no crate.
+
+The tests that ran the changed code are then selected as usual.
+
 ## Limits
 
 - **Native libraries:** A dependency that links a library in another language
@@ -269,6 +289,10 @@ database, and the commands for other CI systems.
 - **Paths from other places:** A path that the code calculates, or that comes
   from an environment variable, does not name the file. Add such a file to
   `watch`, or give it a rule.
+- **Files that a macro reads:** A build without `--new-checkout` in a folder
+  that Cargo already compiled follows the rules of Cargo. There, a build
+  script with `cargo::rerun-if-changed` makes Cargo follow the folder. A file
+  outside every package needs `watch`. The default of `ignore` has `.sqlx`.
 - **Outside services:** A changed database, network service or environment
   variable selects no test.
 - **Processes:** A program that a test starts is recorded when it is a part of

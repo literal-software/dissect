@@ -130,6 +130,137 @@ fn a_library_that_does_not_compile_is_an_error() {
   assert!(!output.status.success());
 }
 
+/// A test that passes only when the library has each file of the folder.
+const SAME_AS_THE_FOLDER: &str = "
+#[test]
+fn the_library_has_each_offer() {
+  let files = std::fs::read_dir(\"offers\").unwrap().count();
+  assert_eq!(shop::offers().len(), files);
+}
+";
+
+/// A test that passes only when the library has the first file alone.
+const ONE_OFFER: &str = "
+#[test]
+fn the_library_has_one_offer() {
+  assert_eq!(shop::offers(), [\"spring.txt\"]);
+}
+";
+
+/// Adds a folder with one file, a function with the names of its files, and
+/// a test. `call` is the macro that reads the folder at compile time.
+fn add_offers(project: &Project, call: &str, test: &str) {
+  let function =
+    format!("\npub fn offers() -> &'static [&'static str] {{\n  {call}\n}}\n");
+
+  fs::create_dir(project.path("shop/offers")).unwrap();
+  fs::write(project.path("shop/offers/spring.txt"), "10\n").unwrap();
+  append(project, "shop/src/lib.rs", &function);
+  append(project, "shop/tests/cart.rs", test);
+}
+
+fn append(project: &Project, file: &str, text: &str) {
+  let path = project.path(file);
+  let before = fs::read_to_string(&path).unwrap();
+  fs::write(path, before + text).unwrap();
+}
+
+/// The libraries of the crate `shop` in the folder of the build.
+fn shop_libraries(project: &Project) -> BTreeMap<PathBuf, SystemTime> {
+  let mut found = libraries(&project.path("target/dissect"));
+  found.retain(|path, _| {
+    let name = path.file_name().unwrap().to_string_lossy();
+    name.starts_with("libshop")
+  });
+  found
+}
+
+#[test]
+fn a_new_file_for_a_macro_compiles_the_library_on_each_machine() {
+  let project = Project::new();
+  let call = "labels::file_names!(\"offers\")";
+  add_offers(&project, call, SAME_AS_THE_FOLDER);
+  project.succeed(&["libraries", "--workspace"]);
+  let before = shop_libraries(&project);
+
+  // The change has a new file and no source code. The other machine has a
+  // new checkout and the libraries of the first one.
+  fs::write(project.path("shop/offers/summer.txt"), "20\n").unwrap();
+  project.touch();
+  project.succeed(&["compile", "--workspace", "1/1"]);
+  assert_ne!(shop_libraries(&project), before);
+
+  let text = project.succeed(&["run", "--workspace"]);
+  assert!(text.contains("to run"), "{text}");
+}
+
+#[test]
+fn a_new_file_for_a_macro_compiles_the_saved_libraries_again() {
+  let project = Project::new();
+  add_offers(&project, "labels::file_names!()", ONE_OFFER);
+  project.succeed(&["libraries", "--workspace"]);
+  let before = shop_libraries(&project);
+
+  // No string in the source code names the folder.
+  fs::write(project.path("shop/offers/summer.txt"), "20\n").unwrap();
+  project.touch();
+  project.succeed(&["libraries", "--workspace"]);
+  assert_ne!(shop_libraries(&project), before);
+
+  // The test fails, because the library has both files.
+  project.succeed(&["compile", "--workspace", "1/1"]);
+  let text = project.crash(&["run", "--workspace"]);
+  assert!(text.contains("the_library_has_one_offer"), "{text}");
+}
+
+#[test]
+fn a_new_file_for_a_macro_selects_the_tests_of_its_function() {
+  let project = Project::new();
+  add_offers(&project, "labels::file_names!()", ONE_OFFER);
+  project.succeed(&["run", "--workspace"]);
+
+  fs::write(project.path("shop/offers/summer.txt"), "20\n").unwrap();
+  project.touch();
+  project.succeed(&["plan", "--workspace", "--new-checkout"]);
+
+  let plan = fs::read(project.path("dissect-plan/plan.json")).unwrap();
+  let plan: Value = serde_json::from_slice(&plan).unwrap();
+  assert_eq!(plan["selected"], 1, "{plan}");
+}
+
+#[test]
+fn a_new_file_beside_the_library_keeps_the_library() {
+  let project = Project::new();
+  project.succeed(&["libraries", "--workspace"]);
+  let before = libraries(&project.path("target/dissect"));
+
+  // The settings ignore the second file, and no package has the third.
+  fs::write(project.path("shop/tests/sample.txt"), "1\n").unwrap();
+  fs::write(project.path("shop/NOTES.md"), "A note.\n").unwrap();
+  fs::write(project.path("sample.txt"), "1\n").unwrap();
+  project.touch();
+  project.succeed(&["compile", "--workspace", "1/1"]);
+  assert_eq!(libraries(&project.path("target/dissect")), before);
+}
+
+#[test]
+fn a_watched_file_outside_the_packages_compiles_each_crate() {
+  let project = Project::new();
+  project.edit(
+    "Cargo.toml",
+    "ignore = [",
+    "watch = [\"offers/**\"]\nignore = [",
+  );
+  project.succeed(&["libraries", "--workspace"]);
+  let before = shop_libraries(&project);
+
+  fs::create_dir(project.path("offers")).unwrap();
+  fs::write(project.path("offers/summer.txt"), "20\n").unwrap();
+  project.touch();
+  project.succeed(&["compile", "--workspace", "1/1"]);
+  assert_ne!(shop_libraries(&project), before);
+}
+
 /// Each compiled library in the folder, with the time of its build.
 fn libraries(folder: &Path) -> BTreeMap<PathBuf, SystemTime> {
   let mut found = BTreeMap::new();
