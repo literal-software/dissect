@@ -7,48 +7,52 @@ use crate::support::Project;
 const TOTAL: &str = "<shop::cart::Cart>::total";
 const PRICES: &str = "shop/data/prices.txt";
 
-#[test]
-fn a_function_lists_only_the_tests_that_ran_it() {
-  let project = Project::recorded();
-
+/// A function lists only the tests that ran it.
+fn check_functions(project: &Project) {
   let text = project.succeed(&["tests", TOTAL]);
   assert!(
     text.starts_with(&format!("{TOTAL}\n  shop::cart total\n")),
-    "{text}"
+    "function: {text}"
   );
-  assert!(text.ends_with(", 1 test\n"), "{text}");
+  assert!(text.ends_with(", 1 test\n"), "function: {text}");
 
   let text = project.succeed(&["tests", "shop::receipt::heading"]);
-  assert!(text.contains("  shop::receipt heading\n"), "{text}");
+  assert!(
+    text.contains("  shop::receipt heading\n"),
+    "function: {text}"
+  );
   assert!(
     text.contains("  shop::receipt heading_in_a_process\n"),
-    "{text}"
+    "function: {text}"
   );
-  assert!(!text.contains("footer"), "{text}");
+  assert!(!text.contains("footer"), "function: {text}");
 }
 
-#[test]
-fn a_file_lists_only_the_tests_that_can_read_it() {
-  let project = Project::recorded();
+/// A file lists only the tests that can read it.
+fn check_files(project: &Project) {
   let expected = format!("{PRICES}\n  shop::files prices\n1 file, 1 test\n");
 
-  assert_eq!(project.succeed(&["tests", PRICES]), expected);
+  assert_eq!(project.succeed(&["tests", PRICES]), expected, "file: path");
 
   let path = format!("./{PRICES}");
-  assert_eq!(project.succeed(&["tests", &path]), expected);
+  assert_eq!(
+    project.succeed(&["tests", &path]),
+    expected,
+    "file: path with a dot"
+  );
 }
 
-#[test]
-fn a_name_without_a_match_is_no_error() {
-  let project = Project::recorded();
-
+/// A name without a match is no error.
+fn check_no_match(project: &Project) {
   assert_eq!(
     project.succeed(&["tests", "nothing_like_this"]),
-    "No recorded function or file matches `nothing_like_this`\n"
+    "No recorded function or file matches `nothing_like_this`\n",
+    "no match: unknown name"
   );
   assert_eq!(
     project.succeed(&["tests", "shop/src/cart.rs"]),
-    "shop/src/cart.rs is compiled. Give the name of a function in it\n"
+    "shop/src/cart.rs is compiled. Give the name of a function in it\n",
+    "no match: compiled file"
   );
 }
 
@@ -60,16 +64,15 @@ fn a_project_without_a_record_names_the_command_that_makes_one() {
   assert!(!project.path("target/dissect").exists());
 }
 
-#[test]
-fn the_json_has_the_same_tests_as_the_text() {
-  let project = Project::recorded();
+/// The JSON has the same tests as the text.
+fn check_json(project: &Project) {
   let text = project.succeed(&["tests", "shop::cart"]);
   let json = project.succeed(&["tests", "shop::cart", "--json"]);
   let json: Value = serde_json::from_str(&json).unwrap();
 
-  assert!(json["total"].as_u64() >= Some(18), "{json}");
-  assert_eq!(json["failed"], 0);
-  assert_eq!(json["files"].as_array().unwrap().len(), 0);
+  assert!(json["total"].as_u64() >= Some(18), "json: {json}");
+  assert_eq!(json["failed"], 0, "json: failed tests");
+  assert_eq!(json["files"].as_array().unwrap().len(), 0, "json: files");
 
   let mut lines = String::new();
 
@@ -83,8 +86,18 @@ fn the_json_has_the_same_tests_as_the_text() {
     }
   }
 
-  assert!(lines.contains(TOTAL), "{lines}");
-  assert!(text.starts_with(&lines), "{text}\n{lines}");
+  assert!(lines.contains(TOTAL), "json: {lines}");
+  assert!(text.starts_with(&lines), "json: {text}\n{lines}");
+}
+
+#[test]
+fn a_lookup_has_the_tests_of_the_record() {
+  let project = Project::recorded();
+
+  check_functions(&project);
+  check_files(&project);
+  check_no_match(&project);
+  check_json(&project);
 }
 
 #[test]

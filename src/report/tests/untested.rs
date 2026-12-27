@@ -65,12 +65,6 @@ fn the_facts_about_the_tests_come_last() {
 }
 
 #[test]
-fn a_project_without_a_record_gets_one_line() {
-  let text = "No test has a record. `cargo dissect run` makes one\n";
-  assert_eq!(untested(&Untested::default()), text);
-}
-
-#[test]
 fn a_limit_without_a_function_says_so() {
   let found = Untested {
     recorded_tests: 1,

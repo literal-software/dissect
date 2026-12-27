@@ -93,24 +93,3 @@ fn an_answer_without_a_match_counts_the_failed_tests_too() {
   let two = "2 tests have no record, because they failed\n";
   assert_eq!(text(&record, "tax"), format!("{none}{two}"));
 }
-
-#[test]
-fn a_compiled_file_asks_for_a_function() {
-  let mut record = record();
-  let path = "src/cart.rs";
-  let files = [(path.to_owned(), Digest::of(""))];
-  record.compiled = files.into_iter().collect();
-
-  assert_eq!(
-    text(&record, path),
-    "src/cart.rs is compiled. Give the name of a function in it\n"
-  );
-}
-
-#[test]
-fn an_empty_record_names_the_command_that_fills_it() {
-  assert_eq!(
-    text(&Record::default(), "total"),
-    "No record exists yet. `cargo dissect run` makes one\n"
-  );
-}

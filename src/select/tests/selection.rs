@@ -1,6 +1,7 @@
 use super::super::Cause;
 use super::super::support::{BEFORE, Project, record, tests, trace};
 use super::*;
+use crate::project::Environment;
 
 fn selected(record: &Record, project: &Project, names: &[&str]) -> Vec<String> {
   let selection = Selection::between(record, project.snapshot(), &tests(names));
@@ -48,7 +49,9 @@ fn a_new_test_is_selected() {
 
 #[test]
 fn an_empty_record_selects_each_test_as_new() {
-  let project = Project::new(&BEFORE);
+  let mut project = Project::new(&BEFORE);
+  project.environment = Environment::with_compiler("newer");
+
   let selection = Selection::between(
     &Record::default(),
     project.snapshot(),

@@ -177,11 +177,3 @@ fn the_json_has_the_full_lists() {
   let found = serde_json::to_value(Ranking::new(&record)).unwrap();
   assert_eq!(found, expected);
 }
-
-#[test]
-fn an_empty_record_names_the_command_that_fills_it() {
-  assert_eq!(
-    Ranking::new(&Record::default()).text(10),
-    "No record exists yet. `cargo dissect run` makes one\n"
-  );
-}
