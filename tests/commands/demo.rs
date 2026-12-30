@@ -96,7 +96,13 @@ fn bugs(folder: &Path) -> Vec<Bug> {
   let mut bugs = Vec::new();
 
   for krate in fs::read_dir(folder).unwrap() {
-    for file in fs::read_dir(krate.unwrap().path().join("src")).unwrap() {
+    let src = krate.unwrap().path().join("src");
+
+    if !src.is_dir() {
+      continue;
+    }
+
+    for file in fs::read_dir(src).unwrap() {
       let path = file.unwrap().path();
       let before = fs::read_to_string(&path).unwrap();
       bugs.extend(bugs_in(&path, &before));
